@@ -1,0 +1,29 @@
+title: 從 server_rs 安裝資料夾啟動的程序
+id: a80fd6ef-6425-4a3b-b846-e7758d7b15fe
+status: experimental
+description: |
+  server_rs 把誘餌 exe、Rainmeter.dll、Rainmeter.bin 複製到 C:\ProgramData\Microsoft OneDrive\setup\，
+  再由排程工作以 SYSTEM 執行。這個資料夾是 OneDrive 本來就會建立的，正常只有 refcount.ini，不應有程式從這裡執行。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.execution
+  - attack.t1053.005
+  - attack.defense-evasion
+  - attack.t1036.005
+  - attack.t1574.001
+  - attack.t1574.002
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|startswith: 'C:\ProgramData\Microsoft OneDrive\setup\'
+  condition: selection
+falsepositives:
+  - 未確認：OneDrive 安裝程式是否曾從這個資料夾執行程式（實驗室的乾淨系統沒有看過）
+level: high

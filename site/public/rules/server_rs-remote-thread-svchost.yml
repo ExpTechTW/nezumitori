@@ -1,0 +1,31 @@
+title: 非系統程式對 svchost.exe 建立遠端執行緒（server_rs 注入排程服務）
+id: 38711e78-5f88-41c0-a191-14c473e8979b
+status: experimental
+description: |
+  實驗室裡，排程工作以 SYSTEM 執行的 C:\ProgramData\Microsoft OneDrive\setup\<誘餌>.exe 開啟工作排程器服務的
+  svchost，以 CreateRemoteThread 注入；起始位址在動態配置的記憶體，不屬於任何模組（Sysmon 事件 8）。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.privilege-escalation
+  - attack.t1055
+logsource:
+  category: create_remote_thread
+  product: windows
+detection:
+  selection:
+    TargetImage|endswith: '\svchost.exe'
+  filter_main_system:
+    SourceImage|startswith:
+      - 'C:\Windows\'
+      - 'C:\Program Files\'
+      - 'C:\Program Files (x86)\'
+  condition: selection and not filter_main_system
+falsepositives:
+  - 裝在 Program Files 以外、會注入 svchost 的防毒或監控軟體
+level: high

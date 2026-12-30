@@ -1,0 +1,28 @@
+title: Defender 排除路徑登錄值 C:\ProgramData 被寫入（server_rs）
+id: 99a470f1-71b9-4a70-987b-50606e8b7099
+status: experimental
+description: |
+  與事件 5007 同一件事的登錄面：HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths 底下出現值名稱
+  C:\ProgramData。實驗室裡因為改動是經 WMI 送給 Defender，寫入登錄的是 MsMpEng.exe。
+  只比對整個 C:\ProgramData，不比對子資料夾。Sysmon 設定必須記錄 Defender 的登錄鍵（事件 13）。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+logsource:
+  category: registry_set
+  product: windows
+detection:
+  selection:
+    TargetObject|endswith:
+      - '\Windows Defender\Exclusions\Paths\C:\ProgramData'
+      - '\Windows Defender\Exclusions\Paths\C:\ProgramData\'
+  condition: selection
+falsepositives:
+  - 管理者刻意排除整個 C:\ProgramData（不建議的設定）
+level: high

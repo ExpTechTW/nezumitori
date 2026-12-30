@@ -1,0 +1,44 @@
+---
+title: 關於
+description: nezumitori 的作者、製作緣由、維護方式與授權。
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+## 作者
+
+nezumitori 由 **whes1015** 製作與維護。
+
+身邊有人的電腦中了這隻木馬，所以我做了這個工具：先在完全隔離的實驗室裡實際執行木馬、記錄它的每一個動作，再依照觀察到的行為寫出檢查與清除的方法，並在實驗室裡反覆驗證。
+
+我還在上課，會利用課餘時間盡全力維護。發現問題或拿到新的樣本，請看[回報與聯絡](/nezumitori/guide/contact/)。
+
+## 名稱
+
+**鼠捕り**（nezumitori）是日文的「捕鼠器」。遠端控制木馬的英文縮寫是 RAT，也就是老鼠。
+
+這個專案以「家族」為單位：每一種木馬一個工具、一個 exe，只認得那一隻。第一個是 server_rs（`nezumitori-server-rs.exe`）。
+
+## 原則
+
+| 原則 | 做法 |
+|---|---|
+| 檢查不改東西 | 檢查只會讀取；清除前一定先列出動作，經你確認才執行 |
+| 不蒐集資料 | 工具不會連上網路，結果只存在你的電腦 |
+| 尊重隱私 | 工具不顯示、不解讀鍵盤記錄的內容；隔離區只交給資訊人員 |
+| 公開透明 | 原始碼、檢查邏輯與實驗室驗證紀錄全部公開 |
+
+## 授權與致謝
+
+- 原始碼以 [GNU AGPL-3.0](https://github.com/ExpTechTW/nezumitori/blob/main/LICENSE) 授權。
+- 視窗介面使用 [Slint](https://slint.dev)（Royalty-free License 2.0），所以工具的「關於」視窗有 Slint 的標誌。
+- 網站外觀沿用 ExpTech 的設計系統。
+
+<Aside type="caution" title="免責聲明">
+這個工具依照實驗室觀察到的行為撰寫，已盡力驗證，但**不保證**能找出所有變種，也不保證清除後電腦完全安全。重要的電腦請同時諮詢專業的資安人員。工具依 AGPL-3.0 以「現狀」提供，不附任何擔保。
+</Aside>
+
+<CardGrid>
+	<LinkCard title="GitHub" href="https://github.com/ExpTechTW/nezumitori" description="原始碼、下載與 Issues" />
+	<LinkCard title="研究報告" href="/nezumitori/research/" description="完整的技術分析" />
+</CardGrid>

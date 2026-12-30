@@ -1,0 +1,86 @@
+---
+title: 變種
+description: server_rs 已知三批誘餌的比較、不會變與會變的特徵，以及獵捕時該依賴哪些特徵。
+sidebar:
+  order: 9
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+目前看過三批 server_rs。三批的安裝資料夾與排程工作名稱都相同；誘餌主題、誘餌 exe 檔名、排程工作資料夾與 C2 網域會變。第 2 批的誘餌 exe 與 `Rainmeter.dll` 雜湊和實驗室樣本完全相同，只是換了檔名。獵捕時應以不變的特徵與行為為主，名稱與網域只當補充。
+
+## 三批誘餌
+
+| | 第 1 批：實驗室樣本 | 第 2 批：實際感染的電腦 | 第 3 批：公開釣魚警示 |
+|---|---|---|---|
+| 誘餌主題 | 「2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱」 | 「2026年第二期違規違紀人員…」（完整檔名未確認） | 「稅務審查通告」 |
+| 資料來源 | 樣本本身：靜態分析＋隔離實驗室引爆 | 一台實際感染電腦的隔離區與排查結果 | 公開的釣魚警示 |
+| 誘餌 exe 檔名 | `PRJ01S002006proc.exe` | `P1MUS013027raw.exe` | 未確認 |
+| exe、`Rainmeter.dll` 雜湊 | 見[樣本清單](/nezumitori/research/samples/) | 與第 1 批相同 | 未確認 |
+| `Rainmeter.bin` | 有 | 隔離區裡沒有這個檔案 | 未確認 |
+| 安裝資料夾 | `C:\ProgramData\Microsoft OneDrive\setup` | 相同 | 相同 |
+| 排程工作名稱 | `Google  Chrome App Help Viewer`（兩個空格） | 相同 | 相同 |
+| 排程工作資料夾 | `\Microsoft\Windows\DeviceDirectoryClient\` | `\Microsoft\Windows\USB\` | 未確認 |
+| C2 | `laoshu168[.]shop:8443` | 未確認（電腦上沒有網路紀錄） | `pakihjaknmcbag[.]cn:8443` |
+
+第 2 批的電腦缺少 `Rainmeter.bin`，所以重新開機後木馬沒有在執行（沒有被注入的 svchost）。實驗中刪除 `Rainmeter.bin` 再重新開機，結果相同。`Rainmeter.bin` 為什麼不在，未確認。
+
+## 不變與會變的特徵
+
+| 特徵 | 值 | 三批之間 |
+|---|---|---|
+| 安裝資料夾 | `C:\ProgramData\Microsoft OneDrive\setup` | 不變 |
+| 排程工作名稱 | `Google  Chrome App Help Viewer`（兩個空格） | 不變 |
+| C2 埠 | TCP 8443 | 目前不變 |
+| 側載方式 | Rainmeter `SkinInstaller.exe`＋惡意 `Rainmeter.dll`，exe 與 dll 雜湊相同 | 目前不變（第 3 批未確認） |
+| 鍵盤側錄檔 | `<exe 主檔名>.hlp`，UTF-16LE 逐位元組 XOR `0x62` | 不變 |
+| Defender 竄改 | 排除 `C:\ProgramData`；5 個 `*ThreatDefaultAction` 為 6；`UILockdown` 為 True | 不變 |
+| 注入 | 工作排程器服務的 svchost 被注入，開出沒有 `-s` 的 `svchost.exe -k netsvcs` | 不變 |
+| 誘餌主題 | 違規違紀稽查、稅務審查 | **會變** |
+| 誘餌 exe 檔名 | `PRJ01S002006proc.exe`、`P1MUS013027raw.exe` | **會變**（雜湊相同） |
+| 排程工作資料夾 | `DeviceDirectoryClient`、`USB` | **會變** |
+| C2 網域 | `laoshu168[.]shop`、`pakihjaknmcbag[.]cn` | **會變** |
+
+第 3 批只有公開警示的描述，表中「不變」的判斷對第 3 批只涵蓋警示提到的安裝資料夾、工作名稱與埠。
+
+## 獵捕建議
+
+依可靠程度排列。前面的特徵不依賴會變的名稱。
+
+| 優先 | 特徵 | 怎麼用 | 注意 |
+|---|---|---|---|
+| 1 | 父程序不是 `services.exe` 的 svchost | 找父程序是 `svchost.exe -k netsvcs -p -s Schedule`、命令列沒有 `-s`、SYSTEM 權杖卻在使用者工作階段的 `svchost.exe` | 只在木馬正在執行時存在 |
+| 2 | Defender 竄改組合 | 排除**整個** `C:\ProgramData`，加上威脅預設動作為 6、`UILockdown` 為 1；Defender 事件 5007 同一分鐘內多筆 | 排除 `C:\ProgramData\` 底下子資料夾的正常軟體很常見，要區分 |
+| 3 | 排程工作 | 不限資料夾，以 `(?i)Google\s+Chrome\s+App\s+Help\s+Viewer` 比對；或 `\Microsoft\Windows\` 底下 `Hidden`、SYSTEM、`BootTrigger`、動作指向 `C:\ProgramData\` 的工作；同時檢查 TaskCache 與 `System32\Tasks` | 精確比對單一空格的名稱會漏掉 |
+| 4 | 安裝資料夾內容 | `C:\ProgramData\Microsoft OneDrive\setup\` 出現 `.exe`、`.dll`、`.bin`、`.hlp` | 不要整個資料夾刪掉，`refcount.ini` 是 OneDrive 的 |
+| 5 | Rainmeter 側載 | Rainmeter 安裝目錄以外的 `Rainmeter.dll`（尤其旁邊有 `.bin`）；`OriginalFilename = SkinInstaller.exe` 的程式從安裝目錄以外執行並載入未簽章 DLL | exe 雜湊屬於合法程式，只做關聯，不要封鎖 |
+| 6 | 側錄檔內容 | 開頭 `FF FE`、之後每兩個位元組的第二個幾乎都是 `0x62` 的 `.hlp` 檔 | 檔名跟著 exe 主檔名變 |
+| 7 | 網路 | `svchost.exe` 連到遠端 TCP 8443 | 其他程式用 8443 不一定可疑 |
+| 8 | 已知雜湊 | `Rainmeter.dll`、`Rainmeter.bin`、ZIP、IMG 的 SHA-256 | 新的建置雜湊會變；目前第 2 批的 dll 仍相同 |
+| 9 | 已知 C2 網域 | DNS、防火牆、Proxy 記錄中的兩個網域與子網域 | 每批都可能換網域 |
+| 10 | 誘餌檔名 | 檔名含「稽查名單」「違規違紀」「請在電腦端查閱」「稅務審查通告」的 `.zip`、`.img`、`.iso`、`.rar`、`.7z` | 用來找還沒被打開的附件；主題每批都可能換 |
+
+不要只依賴：誘餌 exe 檔名、排程工作資料夾、C2 網域、ZIP／IMG 雜湊。
+
+具體查詢與規則見[偵測](/nezumitori/research/detection/)，完整指標見 [IOC](/nezumitori/research/iocs/)。
+
+## 可能的變化（推論）
+
+以下是依靜態分析的推論，三批之間都還沒有發生：
+
+- **換掉側載宿主**：`Rainmeter.dll` 同時匯出 Rainmeter（`run`）、NVIDIA（`NvSmartMaxNotifyAppHWND`）、Vulkan（`vkEnumerateInstanceVersion`）與某支付／WebView 元件（`CreateMpayWebviewSupport` 等）需要的函式，是一支通用型側載 DLL。同一支 DLL 改名後就能搭配其他合法簽章程式，屆時「Rainmeter」相關的特徵都會失效，優先 1、2、3、4 仍然有效。
+- **換掉安裝資料夾或工作名稱**：這兩項來自 payload 的內嵌設定，換一個建置就可能換掉。屆時只剩行為特徵（優先 1、2、7）與側錄檔格式。
+
+<Aside type="note">
+這裡只列三批的事實。看到新的誘餌主題、程式名稱、工作資料夾或 C2 時，可以比對上面的「不變」特徵，作為判斷是否同一家族的依據。
+</Aside>
+
+## 未確認
+
+| 項目 | 狀態 |
+|---|---|
+| 三批的先後順序與時間 | 未確認 |
+| 第 2 批的完整誘餌檔名、ZIP／IMG 雜湊、C2 | 未確認 |
+| 第 2 批缺少 `Rainmeter.bin` 的原因 | 未確認 |
+| 第 3 批的雜湊、誘餌 exe 檔名、排程工作資料夾 | 未確認 |
+| 工作資料夾的選擇方式（設定欄位、清單或隨機） | 未確認 |

@@ -1,0 +1,973 @@
+---
+title: 偵測與獵捕
+description: server_rs 的 Sigma 規則、Microsoft Defender XDR 與 Sentinel 搜捕查詢、不需要 SIEM 的 Get-WinEvent 查詢，以及 DNS 與防火牆的封鎖建議。
+sidebar:
+  order: 13
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+結論：最可靠的訊號是「Defender 排除整個 `C:\ProgramData`」「名稱有兩個空格的排程工作」「工作排程器 svchost 開出沒有 `-s` 的 svchost」「安裝資料夾出現 exe、dll、bin、hlp」。C2 網域已知會變，只能當輔助；TCP 8443 適合告警，不適合直接封鎖。
+
+<Aside type="caution" title="依實驗室觀察撰寫，未在正式環境大量驗證">
+本頁每一條規則與查詢都是依隔離實驗室的觀察撰寫，未在正式環境大量驗證。部署前請先在自己的環境回溯測試、調整誤報。實驗室只有一台英文介面的 Windows 10 Pro 22H2，C2 也連不上，所以網路類的規則是依靜態設定推得。
+</Aside>
+
+## 哪些特徵可以拿來獵捕
+
+| 特徵 | 穩定度 | 資料來源 | 備註 |
+|---|---|---|---|
+| 安裝資料夾 `C:\ProgramData\Microsoft OneDrive\setup\` 出現 `.exe`、`.dll`、`.bin`、`.hlp` | 穩定（三批相同） | Sysmon 11、EDR 檔案事件、檔案掃描 | 正常只有 `refcount.ini` |
+| 排程工作名稱 `Google  Chrome App Help Viewer`（兩個空格） | 穩定（三批相同） | Security 4698、TaskScheduler 106／129／200 | 資料夾會變，不要限定資料夾 |
+| Defender 排除整個 `C:\ProgramData`、威脅預設動作改成 6、`UILockdown` | 穩定 | Defender 5007、Sysmon 13、`Get-MpPreference` | 只比對整個 `C:\ProgramData`，子資料夾會誤報 |
+| `svchost.exe -k netsvcs`（沒有 `-s`），父程序是工作排程器 svchost | 穩定 | Sysmon 1、Security 4688、EDR 程序事件 | 外殼被結束後 1 秒內重生，會反覆出現 |
+| Rainmeter 安裝目錄以外載入 `Rainmeter.dll` | 穩定（exe、dll 雜湊在兩批相同） | Sysmon 7、EDR 映像載入 | 可攜版 Rainmeter 會誤報 |
+| TCP 8443 | 穩定（兩批 C2 都是） | 防火牆、Sysmon 3 | 正常軟體也用，只適合告警 |
+| C2 網域 `laoshu168[.]shop`、`pakihjaknmcbag[.]cn` | 會變 | DNS 伺服器、Proxy、Sysmon 22、DNS Client 記錄 | 新批次換網域就認不出來 |
+| 誘餌 exe 檔名、排程工作資料夾、誘餌附件主題 | 會變 | — | 只能當輔助 |
+| `taskmgr.exe` 開出非系統程式（UAC 繞過） | 只看過一批 | Sysmon 1、Security 4688 | 手動用工作管理員「執行新工作」會誤報 |
+
+完整的指標清單見[入侵指標](/nezumitori/research/iocs/)。
+
+## Sigma 規則
+
+每條規則一個檔案，`status: experimental`，`author: whes1015`，`date: 2026-12-30`。
+
+| 檔案 | 資料來源 | 偵測什麼 | 等級 |
+|---|---|---|---|
+| [`server_rs-task-security.yml`](/nezumitori/rules/server_rs-task-security.yml) | Security 4698／4699／4702 | 排程工作名稱，或工作內容含安裝資料夾 | high |
+| [`server_rs-task-taskscheduler.yml`](/nezumitori/rules/server_rs-task-taskscheduler.yml) | TaskScheduler 106／129／141／200 | 排程工作名稱 | high |
+| [`server_rs-install-dir-process.yml`](/nezumitori/rules/server_rs-install-dir-process.yml) | process_creation | 從安裝資料夾啟動的程序 | high |
+| [`server_rs-install-dir-file-write.yml`](/nezumitori/rules/server_rs-install-dir-file-write.yml) | file_event | 安裝資料夾出現 exe、dll、bin、hlp | high |
+| [`server_rs-rainmeter-dll-sideload.yml`](/nezumitori/rules/server_rs-rainmeter-dll-sideload.yml) | image_load | Rainmeter 安裝目錄以外載入 `Rainmeter.dll` | high |
+| [`server_rs-taskmgr-parent-uac-bypass.yml`](/nezumitori/rules/server_rs-taskmgr-parent-uac-bypass.yml) | process_creation | taskmgr 開出 `C:\Windows\` 以外的程式 | medium |
+| [`server_rs-svchost-child-of-svchost.yml`](/nezumitori/rules/server_rs-svchost-child-of-svchost.yml) | process_creation | svchost 開出沒有 `-s` 的 svchost | high |
+| [`server_rs-remote-thread-svchost.yml`](/nezumitori/rules/server_rs-remote-thread-svchost.yml) | create_remote_thread | 非系統程式對 svchost 建立遠端執行緒 | high |
+| [`server_rs-defender-exclusion-programdata-5007.yml`](/nezumitori/rules/server_rs-defender-exclusion-programdata-5007.yml) | Defender 5007 | 排除整個 `C:\ProgramData` | high |
+| [`server_rs-defender-exclusion-programdata-registry.yml`](/nezumitori/rules/server_rs-defender-exclusion-programdata-registry.yml) | registry_set | 同上，登錄面 | high |
+| [`server_rs-defender-allow-action-uilockdown.yml`](/nezumitori/rules/server_rs-defender-allow-action-uilockdown.yml) | Defender 5007 | 威脅預設動作 6／9、`UILockdown` = 1 | high |
+| [`server_rs-c2-dns-query-sysmon.yml`](/nezumitori/rules/server_rs-c2-dns-query-sysmon.yml) | dns_query | 查詢兩個 C2 網域或子網域 | high |
+| [`server_rs-c2-dns-client.yml`](/nezumitori/rules/server_rs-c2-dns-client.yml) | DNS Client 3006／3008／3020 | 同上 | high |
+| [`server_rs-outbound-8443.yml`](/nezumitori/rules/server_rs-outbound-8443.yml) | network_connection | svchost 或安裝資料夾的程式連出 TCP 8443 | medium |
+
+需要的記錄設定：Security 要開「稽核其他物件存取事件」（4698）與「稽核程序建立」含命令列（4688）；TaskScheduler/Operational 與 DNS Client/Operational 預設可能關閉；Sysmon 的設定必須記錄未簽章 DLL 的映像載入（7）與 Defender 登錄鍵（13）。
+
+### 排程工作（Security）
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：目前沒有已知的正常軟體使用這個名稱；排查工具清除時刪除工作會產生 4699。
+
+[下載 `server_rs-task-security.yml`](/nezumitori/rules/server_rs-task-security.yml)
+
+```yaml title="server_rs-task-security.yml"
+title: server_rs 排程工作建立、修改或刪除（Security 4698／4699／4702）
+id: bb27144c-7c93-43d2-88df-752356607ab9
+status: experimental
+description: |
+  server_rs 遠控木馬以排程工作持久化。工作名稱固定為「Google  Chrome App Help Viewer」（Google 與 Chrome 之間有兩個空格），
+  資料夾會變（看過 \Microsoft\Windows\DeviceDirectoryClient\ 與 \Microsoft\Windows\USB\），動作指向
+  C:\ProgramData\Microsoft OneDrive\setup\。本規則比對工作名稱結尾，或工作內容含安裝資料夾。
+  需要開啟「稽核其他物件存取事件」（Other Object Access Events）。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://exptechtw.github.io/nezumitori/research/iocs/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.privilege-escalation
+  - attack.t1053.005
+  - attack.defense-evasion
+  - attack.t1036.004
+logsource:
+  product: windows
+  service: security
+detection:
+  selection_id:
+    EventID:
+      - 4698
+      - 4699
+      - 4702
+  selection_name:
+    TaskName|endswith: '\Google  Chrome App Help Viewer'
+  selection_content:
+    - TaskContent|contains: '\ProgramData\Microsoft OneDrive\setup\'
+    - TaskContentNew|contains: '\ProgramData\Microsoft OneDrive\setup\'
+  condition: selection_id and (selection_name or selection_content)
+falsepositives:
+  - 目前沒有已知的正常軟體使用這個工作名稱或這個資料夾
+  - 排查工具清除木馬時刪除工作，會產生 4699
+level: high
+```
+
+### 排程工作（TaskScheduler 記錄）
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：同上；清除時會產生 141。
+
+[下載 `server_rs-task-taskscheduler.yml`](/nezumitori/rules/server_rs-task-taskscheduler.yml)
+
+```yaml title="server_rs-task-taskscheduler.yml"
+title: server_rs 排程工作出現在 TaskScheduler 記錄（106／129／141／200）
+id: 115bf29b-b200-4ac3-bf45-c06a0f7398cb
+status: experimental
+description: |
+  Microsoft-Windows-TaskScheduler/Operational 記錄裡出現 server_rs 的排程工作「Google  Chrome App Help Viewer」
+  （Google 與 Chrome 之間有兩個空格）：106 註冊、129 啟動程序、141 刪除、200 執行動作。
+  這個記錄在部分 Windows 上預設關閉，需要先啟用。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.t1053.005
+  - attack.defense-evasion
+  - attack.t1036.004
+logsource:
+  product: windows
+  service: taskscheduler
+detection:
+  selection:
+    EventID:
+      - 106
+      - 129
+      - 141
+      - 200
+    TaskName|endswith: '\Google  Chrome App Help Viewer'
+  condition: selection
+falsepositives:
+  - 目前沒有已知的正常軟體使用這個工作名稱
+  - 排查工具清除木馬時刪除工作，會產生 141
+level: high
+```
+
+### 從安裝資料夾啟動的程序
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：未確認。實驗室的乾淨系統裡這個資料夾只有 `refcount.ini`，沒有看過 OneDrive 從這裡執行程式。
+
+[下載 `server_rs-install-dir-process.yml`](/nezumitori/rules/server_rs-install-dir-process.yml)
+
+```yaml title="server_rs-install-dir-process.yml"
+title: 從 server_rs 安裝資料夾啟動的程序
+id: a80fd6ef-6425-4a3b-b846-e7758d7b15fe
+status: experimental
+description: |
+  server_rs 把誘餌 exe、Rainmeter.dll、Rainmeter.bin 複製到 C:\ProgramData\Microsoft OneDrive\setup\，
+  再由排程工作以 SYSTEM 執行。這個資料夾是 OneDrive 本來就會建立的，正常只有 refcount.ini，不應有程式從這裡執行。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.execution
+  - attack.t1053.005
+  - attack.defense-evasion
+  - attack.t1036.005
+  - attack.t1574.001
+  - attack.t1574.002
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|startswith: 'C:\ProgramData\Microsoft OneDrive\setup\'
+  condition: selection
+falsepositives:
+  - 未確認：OneDrive 安裝程式是否曾從這個資料夾執行程式（實驗室的乾淨系統沒有看過）
+level: high
+```
+
+### 安裝資料夾出現可執行檔或資料檔
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：同上，未確認。
+
+[下載 `server_rs-install-dir-file-write.yml`](/nezumitori/rules/server_rs-install-dir-file-write.yml)
+
+```yaml title="server_rs-install-dir-file-write.yml"
+title: server_rs 安裝資料夾出現可執行檔或資料檔
+id: 0e8aa58e-12a9-45c1-a691-cd098ff725dc
+status: experimental
+description: |
+  在 C:\ProgramData\Microsoft OneDrive\setup\ 建立 .exe、.dll、.bin 或 .hlp。實驗室裡木馬寫入誘餌 exe、Rainmeter.dll、
+  Rainmeter.bin，之後鍵盤側錄檔 <exe 主檔名>.hlp 也寫在這裡。正常的 OneDrive 這裡只有 refcount.ini。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.persistence
+  - attack.defense-evasion
+  - attack.t1036.005
+  - attack.collection
+  - attack.t1056.001
+logsource:
+  category: file_event
+  product: windows
+detection:
+  selection:
+    TargetFilename|startswith: 'C:\ProgramData\Microsoft OneDrive\setup\'
+    TargetFilename|endswith:
+      - '.exe'
+      - '.dll'
+      - '.bin'
+      - '.hlp'
+  condition: selection
+falsepositives:
+  - 未確認：OneDrive 安裝程式是否會在這裡放可執行檔（實驗室的乾淨系統沒有看過）
+level: high
+```
+
+### Rainmeter.dll 側載
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：裝在其他位置或可攜版的 Rainmeter。
+
+[下載 `server_rs-rainmeter-dll-sideload.yml`](/nezumitori/rules/server_rs-rainmeter-dll-sideload.yml)
+
+```yaml title="server_rs-rainmeter-dll-sideload.yml"
+title: 在 Rainmeter 安裝目錄以外載入 Rainmeter.dll（server_rs 側載）
+id: 27d4e69d-33b8-4994-b115-2e0e2fd4fe6b
+status: experimental
+description: |
+  server_rs 的誘餌 exe 是有效簽章的 Rainmeter SkinInstaller（改名），它會載入同目錄未簽章的惡意 Rainmeter.dll。
+  實驗室看到它先從光碟（掛載的 IMG）載入，之後從 C:\ProgramData\Microsoft OneDrive\setup\ 載入。
+  依實驗室觀察撰寫，未在正式環境大量驗證。Sysmon 設定必須記錄這類 DLL 的 ImageLoad（事件 7）。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1574.001
+  - attack.t1574.002
+logsource:
+  category: image_load
+  product: windows
+detection:
+  selection:
+    ImageLoaded|endswith: '\Rainmeter.dll'
+  filter_main_rainmeter:
+    ImageLoaded|startswith:
+      - 'C:\Program Files\Rainmeter\'
+      - 'C:\Program Files (x86)\Rainmeter\'
+  condition: selection and not filter_main_rainmeter
+falsepositives:
+  - 裝在其他位置或可攜版的 Rainmeter
+level: high
+```
+
+### 工作管理員開出非系統程式
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：使用者在工作管理員用「執行新工作」啟動 `C:\Windows\` 以外的程式。和其他規則同時命中時才有鑑別力。
+
+[下載 `server_rs-taskmgr-parent-uac-bypass.yml`](/nezumitori/rules/server_rs-taskmgr-parent-uac-bypass.yml)
+
+```yaml title="server_rs-taskmgr-parent-uac-bypass.yml"
+title: 工作管理員開出 Windows 資料夾以外的程式（server_rs UAC 繞過）
+id: 33baac89-e41d-4d22-83b3-36aab192c918
+status: experimental
+description: |
+  實驗室裡 server_rs 先開出立刻結束的 winver.exe，再經 AppInfo 啟動自動提權的 taskmgr.exe（沒有視窗），
+  最後以 taskmgr 為父程序開出 High 權限的自己（偽造父程序）。整個過程沒有 UAC 提示。
+  本規則找父程序是 Taskmgr.exe、映像不在 C:\Windows\ 的程序。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.privilege-escalation
+  - attack.defense-evasion
+  - attack.t1548.002
+  - attack.t1134.004
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    ParentImage|endswith: '\Taskmgr.exe'
+  filter_main_windows:
+    Image|startswith: 'C:\Windows\'
+  condition: selection and not filter_main_windows
+falsepositives:
+  - 使用者在工作管理員用「執行新工作」啟動 Windows 資料夾以外的程式
+level: medium
+```
+
+### svchost 開出沒有 -s 的 svchost
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：未確認，實驗室的乾淨系統沒有看過 svchost 開出 svchost。實驗室裡父程序的命令列是 `svchost.exe -k netsvcs -p -s Schedule`。
+
+[下載 `server_rs-svchost-child-of-svchost.yml`](/nezumitori/rules/server_rs-svchost-child-of-svchost.yml)
+
+```yaml title="server_rs-svchost-child-of-svchost.yml"
+title: 由另一個 svchost 開出、沒有 -s 的 svchost.exe（server_rs 外殼）
+id: 5e931106-43e4-40de-a93e-5264eec2a4d1
+status: experimental
+description: |
+  server_rs 注入工作排程器服務（svchost.exe -k netsvcs -p -s Schedule）後，由它開出 svchost.exe -k netsvcs。
+  這個外殼帶 SYSTEM 權杖、放在使用者的 session，命令列沒有 -s <服務名>，父程序也不是 services.exe。
+  被結束後，被注入的服務會在 1 秒內再開一個。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.privilege-escalation
+  - attack.t1055
+  - attack.t1036.005
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith: '\svchost.exe'
+    ParentImage|endswith: '\svchost.exe'
+  filter_main_service:
+    CommandLine|contains: ' -s '
+  condition: selection and not filter_main_service
+falsepositives:
+  - 未確認：正常的 Windows 是否有 svchost 開出 svchost 的情況（實驗室的乾淨系統沒有看過）
+level: high
+```
+
+### 對 svchost 建立遠端執行緒
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：裝在 `Program Files` 以外、會注入 svchost 的防毒或監控軟體。
+
+[下載 `server_rs-remote-thread-svchost.yml`](/nezumitori/rules/server_rs-remote-thread-svchost.yml)
+
+```yaml title="server_rs-remote-thread-svchost.yml"
+title: 非系統程式對 svchost.exe 建立遠端執行緒（server_rs 注入排程服務）
+id: 38711e78-5f88-41c0-a191-14c473e8979b
+status: experimental
+description: |
+  實驗室裡，排程工作以 SYSTEM 執行的 C:\ProgramData\Microsoft OneDrive\setup\<誘餌>.exe 開啟工作排程器服務的
+  svchost，以 CreateRemoteThread 注入；起始位址在動態配置的記憶體，不屬於任何模組（Sysmon 事件 8）。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.privilege-escalation
+  - attack.t1055
+logsource:
+  category: create_remote_thread
+  product: windows
+detection:
+  selection:
+    TargetImage|endswith: '\svchost.exe'
+  filter_main_system:
+    SourceImage|startswith:
+      - 'C:\Windows\'
+      - 'C:\Program Files\'
+      - 'C:\Program Files (x86)\'
+  condition: selection and not filter_main_system
+falsepositives:
+  - 裝在 Program Files 以外、會注入 svchost 的防毒或監控軟體
+level: high
+```
+
+### Defender 排除整個 C:\ProgramData（事件 5007）
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：管理者刻意排除整個 `C:\ProgramData`（不建議的設定）。**不要放寬成「排除路徑開頭是 `C:\ProgramData`」**：一台實際感染的電腦上，某套正常的商用軟體排除了 `C:\ProgramData` 底下的子資料夾，舊版排查工具就是這樣誤報的。
+
+[下載 `server_rs-defender-exclusion-programdata-5007.yml`](/nezumitori/rules/server_rs-defender-exclusion-programdata-5007.yml)
+
+```yaml title="server_rs-defender-exclusion-programdata-5007.yml"
+title: Defender 排除了整個 C:\ProgramData（事件 5007，server_rs）
+id: 69dd6396-eba3-4700-977c-3e3fad06fb8f
+status: experimental
+description: |
+  server_rs 透過 WMI MSFT_MpPreference 把 C:\ProgramData 加進 Defender 的排除路徑，Defender 記下事件 5007，
+  New Value 為 HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\ProgramData = 0x0。
+  只比對整個 C:\ProgramData（後面可接一個反斜線），不比對子資料夾：一台實際感染的電腦上，
+  某套正常的商用軟體排除了 C:\ProgramData 底下的子資料夾，舊版排查工具因此誤報。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+logsource:
+  product: windows
+  service: windefend
+detection:
+  selection:
+    EventID: 5007
+    NewValue|re: '(?i)\\Exclusions\\Paths\\C:\\ProgramData\\?\s*='
+  condition: selection
+falsepositives:
+  - 管理者刻意排除整個 C:\ProgramData（不建議的設定）
+level: high
+```
+
+### Defender 排除整個 C:\ProgramData（登錄）
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：同上。實驗室裡寫入者是 `MsMpEng.exe`。
+
+[下載 `server_rs-defender-exclusion-programdata-registry.yml`](/nezumitori/rules/server_rs-defender-exclusion-programdata-registry.yml)
+
+```yaml title="server_rs-defender-exclusion-programdata-registry.yml"
+title: Defender 排除路徑登錄值 C:\ProgramData 被寫入（server_rs）
+id: 99a470f1-71b9-4a70-987b-50606e8b7099
+status: experimental
+description: |
+  與事件 5007 同一件事的登錄面：HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths 底下出現值名稱
+  C:\ProgramData。實驗室裡因為改動是經 WMI 送給 Defender，寫入登錄的是 MsMpEng.exe。
+  只比對整個 C:\ProgramData，不比對子資料夾。Sysmon 設定必須記錄 Defender 的登錄鍵（事件 13）。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+logsource:
+  category: registry_set
+  product: windows
+detection:
+  selection:
+    TargetObject|endswith:
+      - '\Windows Defender\Exclusions\Paths\C:\ProgramData'
+      - '\Windows Defender\Exclusions\Paths\C:\ProgramData\'
+  condition: selection
+falsepositives:
+  - 管理者刻意排除整個 C:\ProgramData（不建議的設定）
+level: high
+```
+
+### Defender 威脅預設動作與介面鎖定
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：管理者刻意把威脅動作設成允許或鎖住介面，少見。實驗室裡 7 筆 5007 在同一秒內出現，同一台電腦短時間內多筆命中更可疑。
+
+[下載 `server_rs-defender-allow-action-uilockdown.yml`](/nezumitori/rules/server_rs-defender-allow-action-uilockdown.yml)
+
+```yaml title="server_rs-defender-allow-action-uilockdown.yml"
+title: Defender 威脅預設動作改成允許或不處理、介面被鎖住（事件 5007，server_rs）
+id: e530d385-15fd-4b0a-ad16-1f8f03b92ba2
+status: experimental
+description: |
+  實驗室裡 server_rs 在同一秒內把 Low、Moderate、High、Severe、Unknown 五個威脅預設動作都改成 6（Allow），
+  並把 UILockdown 設為 1；Defender 對每一項各記一筆 5007。New Value 形如
+  ...\Threats\ThreatSeverityDefaultAction\<n> = 0x6 與 ...\UX Configuration\UILockdown = 0x1。
+  9（不處理）實驗室沒有看過，但與 6 有同樣效果，一併比對。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+logsource:
+  product: windows
+  service: windefend
+detection:
+  selection_id:
+    EventID: 5007
+  selection_value:
+    - NewValue|re: '(?i)ThreatSeverityDefaultAction\\\d+ = 0x(6|9)\b'
+    - NewValue|re: '(?i)UILockdown = 0x1\b'
+  condition: selection_id and selection_value
+falsepositives:
+  - 管理者刻意把威脅動作設成允許，或鎖住 Defender 介面（少見）
+level: high
+```
+
+### C2 網域查詢（Sysmon）
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：資安人員或排查工具的測試。
+
+[下載 `server_rs-c2-dns-query-sysmon.yml`](/nezumitori/rules/server_rs-c2-dns-query-sysmon.yml)
+
+```yaml title="server_rs-c2-dns-query-sysmon.yml"
+title: 查詢 server_rs C2 網域（Sysmon DNS 查詢）
+id: 11dbfdf3-6bf5-446f-a6b5-7f54addfd9fa
+status: experimental
+description: |
+  查詢 server_rs 已知的 C2 網域或其子網域。laoshu168.shop 來自實驗室樣本（Sysmon 事件 22，木馬外殼
+  svchost.exe -k netsvcs 發出），pakihjaknmcbag.cn 來自同一批木馬的公開釣魚警示。兩者的埠都是 8443。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.command-and-control
+  - attack.t1071.001
+logsource:
+  category: dns_query
+  product: windows
+detection:
+  selection:
+    - QueryName:
+        - 'laoshu168.shop'
+        - 'pakihjaknmcbag.cn'
+    - QueryName|endswith:
+        - '.laoshu168.shop'
+        - '.pakihjaknmcbag.cn'
+  condition: selection
+falsepositives:
+  - 資安人員或排查工具的測試（例如在 hosts 加上這個網域再查詢）
+level: high
+```
+
+### C2 網域查詢（DNS Client 記錄）
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：同上。這個記錄預設關閉，事發當時通常沒有。
+
+[下載 `server_rs-c2-dns-client.yml`](/nezumitori/rules/server_rs-c2-dns-client.yml)
+
+```yaml title="server_rs-c2-dns-client.yml"
+title: 查詢 server_rs C2 網域（Windows DNS Client 記錄）
+id: d3b18cfe-d68f-4d18-a481-94b343137f62
+status: experimental
+description: |
+  Microsoft-Windows-DNS-Client/Operational 的事件 3006、3008、3020 裡，QueryName 是 server_rs 已知的
+  C2 網域或其子網域。這個記錄預設關閉，要先用
+  wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520 開啟（排查工具的監看模式會這樣做）。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.command-and-control
+  - attack.t1071.001
+logsource:
+  product: windows
+  service: dns-client
+detection:
+  selection_id:
+    EventID:
+      - 3006
+      - 3008
+      - 3020
+  selection_name:
+    - QueryName:
+        - 'laoshu168.shop'
+        - 'pakihjaknmcbag.cn'
+    - QueryName|endswith:
+        - '.laoshu168.shop'
+        - '.pakihjaknmcbag.cn'
+  condition: selection_id and selection_name
+falsepositives:
+  - 資安人員或排查工具的測試（例如在 hosts 加上這個網域再查詢）
+level: high
+```
+
+### 連出 TCP 8443
+
+依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：由 svchost 承載、正常連到 8443 的服務。命中後請確認 svchost 的命令列與父程序。實驗室沒有實際看到這條連線。
+
+[下載 `server_rs-outbound-8443.yml`](/nezumitori/rules/server_rs-outbound-8443.yml)
+
+```yaml title="server_rs-outbound-8443.yml"
+title: svchost.exe 或 server_rs 安裝資料夾的程式連出 TCP 8443
+id: 8fd0f00b-b31d-4f6d-b538-eaf7079d34f2
+status: experimental
+description: |
+  server_rs 的 C2 是 wss://<網域>:8443（靜態分析的內嵌設定與公開警示）。木馬注入工作排程器服務後，
+  由 svchost.exe -k netsvcs 外殼連線。實驗室完全隔離，C2 無法連線，沒有實際看到 TCP 連線；
+  本規則依靜態設定與外殼行為推得。命中後請比對 svchost 的命令列：木馬外殼沒有 -s <服務名>，父程序是另一個 svchost。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.command-and-control
+  - attack.t1071.001
+  - attack.t1573
+logsource:
+  category: network_connection
+  product: windows
+detection:
+  selection_port:
+    Initiated: 'true'
+    DestinationPort: 8443
+  selection_svchost:
+    Image|endswith: '\svchost.exe'
+  selection_install:
+    Image|startswith: 'C:\ProgramData\Microsoft OneDrive\setup\'
+  condition: selection_port and (selection_svchost or selection_install)
+falsepositives:
+  - 由 svchost 承載、正常連到 8443 的 Windows 或第三方服務
+level: medium
+```
+
+## Microsoft Defender XDR 進階搜捕
+
+以下查詢都依實驗室觀察撰寫，未在正式環境大量驗證。欄位名稱以 Defender XDR 的進階搜捕結構描述為準；`DnsQueryResponse` 與 `ScheduledTask*` 事件的 `AdditionalFields` 內容可能隨版本不同，請先確認。
+
+安裝資料夾的檔案與程序。預期誤報：未確認（乾淨系統沒有看過）。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+let InstallDir = @"C:\ProgramData\Microsoft OneDrive\setup\";
+union
+    (DeviceFileEvents
+    | where FolderPath startswith InstallDir
+    | where FileName matches regex @"(?i)\.(exe|dll|bin|hlp)$"),
+    (DeviceProcessEvents
+    | where FolderPath startswith InstallDir)
+| project Timestamp, DeviceName, ActionType, FolderPath, FileName, SHA256,
+          InitiatingProcessFolderPath, InitiatingProcessCommandLine
+| order by Timestamp desc
+```
+
+已知雜湊。誘餌 exe 是合法的 Rainmeter 程式，只在 Rainmeter 安裝目錄以外才算。預期誤報：可攜版 Rainmeter 會命中誘餌 exe 那一條。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+let KnownSha256 = dynamic([
+    "f2ceb31cd555bf87b4cf6548ab9891fdc1561d3c18a5f3ec52e519cea83c727c",
+    "2627639e2b3df1fefb034f52038c9fcdcb200a1f3c1e8231027254c39020f8a1",
+    "157a07ec8b155cc9dae988481fe2f3238ce28fd1d3f4963726dd0a0cf22345c1",
+    "d1dee895423384424033d1a5f7055747cc6c57c26d675acd7d4d3d22ca422aab"
+]);
+let DecoySha256 = "2f05f62e970cc03a5efb97baa7fe235724c741a1a2b692f5e0a3c09e206a82ad";
+DeviceFileEvents
+| where SHA256 in~ (KnownSha256)
+    or (SHA256 =~ DecoySha256 and not(FolderPath has @"\Rainmeter\"))
+| project Timestamp, DeviceName, ActionType, FolderPath, SHA256, InitiatingProcessFileName
+```
+
+排程工作。預期誤報：目前沒有已知的正常軟體使用這個名稱。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+DeviceEvents
+| where ActionType in ("ScheduledTaskCreated", "ScheduledTaskUpdated", "ScheduledTaskDeleted")
+| extend TaskName = tostring(parse_json(AdditionalFields).TaskName)
+| where TaskName matches regex @"(?i)Google\s+Chrome\s+App\s+Help\s+Viewer"
+| project Timestamp, DeviceName, ActionType, TaskName,
+          InitiatingProcessFolderPath, InitiatingProcessCommandLine
+```
+
+svchost 外殼與 UAC 繞過的程序鏈。預期誤報：工作管理員「執行新工作」會命中第二段。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+DeviceProcessEvents
+| where (FileName =~ "svchost.exe"
+         and InitiatingProcessFileName =~ "svchost.exe"
+         and not(ProcessCommandLine contains " -s "))
+     or (InitiatingProcessFileName =~ "taskmgr.exe"
+         and not(FolderPath startswith @"C:\Windows\"))
+| project Timestamp, DeviceName, FolderPath, ProcessCommandLine, ProcessIntegrityLevel,
+          AccountName, InitiatingProcessFileName, InitiatingProcessCommandLine
+```
+
+Rainmeter 側載。預期誤報：裝在其他位置的 Rainmeter。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+DeviceImageLoadEvents
+| where FileName =~ "Rainmeter.dll"
+| where not(FolderPath startswith @"C:\Program Files\Rainmeter\"
+            or FolderPath startswith @"C:\Program Files (x86)\Rainmeter\")
+| project Timestamp, DeviceName, FolderPath, SHA256,
+          InitiatingProcessFolderPath, InitiatingProcessSHA256
+```
+
+Defender 設定的登錄變更。實驗室裡這些值是 MsMpEng 寫入的；Defender XDR 是否記錄 Defender 對自身設定鍵的寫入未確認，查不到時改用下方 Sentinel 的 5007 查詢。預期誤報：管理者刻意的設定。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+DeviceRegistryEvents
+| where RegistryKey has @"\Windows Defender\"
+| where (RegistryKey endswith @"\Exclusions\Paths"
+         and RegistryValueName in~ (@"C:\ProgramData", @"C:\ProgramData\"))
+     or (RegistryKey endswith @"\Threats\ThreatSeverityDefaultAction"
+         and RegistryValueData in ("6", "9"))
+     or (RegistryKey endswith @"\UX Configuration"
+         and RegistryValueName =~ "UILockdown" and RegistryValueData == "1")
+| project Timestamp, DeviceName, ActionType, RegistryKey, RegistryValueName,
+          RegistryValueData, InitiatingProcessFileName
+```
+
+C2 網域與 8443 連線。預期誤報：由 svchost 承載、正常連到 8443 的服務。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+let C2Domains = dynamic(["laoshu168.shop", "pakihjaknmcbag.cn"]);
+let InstallDir = @"C:\ProgramData\Microsoft OneDrive\setup\";
+DeviceNetworkEvents
+| where RemoteUrl has_any (C2Domains)
+    or (RemotePort == 8443
+        and (InitiatingProcessFileName =~ "svchost.exe"
+             or InitiatingProcessFolderPath startswith InstallDir))
+| project Timestamp, DeviceName, ActionType, RemoteIP, RemotePort, RemoteUrl,
+          InitiatingProcessFileName, InitiatingProcessCommandLine
+```
+
+DNS 查詢。預期誤報：資安人員的測試。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+DeviceEvents
+| where ActionType == "DnsQueryResponse"
+| extend Query = tostring(parse_json(AdditionalFields).DnsQueryString)
+| where Query matches regex @"(?i)(^|\.)(laoshu168\.shop|pakihjaknmcbag\.cn)\.?$"
+| project Timestamp, DeviceName, Query, InitiatingProcessFileName, InitiatingProcessCommandLine
+```
+
+## Microsoft Sentinel
+
+以下查詢都依實驗室觀察撰寫，未在正式環境大量驗證。假設 Security 事件收進 `SecurityEvent`，Sysmon 與 Defender 記錄收進 `Event`（`EventData` 欄是事件 XML）。
+
+排程工作（Security 4698／4699／4702）。預期誤報：清除時的 4699。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+SecurityEvent
+| where EventID in (4698, 4699, 4702)
+| where EventData matches regex @"Google\s+Chrome\s+App\s+Help\s+Viewer"
+     or EventData contains @"ProgramData\Microsoft OneDrive\setup\"
+| project TimeGenerated, Computer, EventID, SubjectUserName, EventData
+```
+
+可疑程序啟動（Security 4688，與排查工具的 F8 相同條件）。預期誤報：工作管理員「執行新工作」。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+SecurityEvent
+| where EventID == 4688
+| where NewProcessName startswith @"C:\ProgramData\Microsoft OneDrive\setup\"
+     or (ParentProcessName endswith @"\Taskmgr.exe"
+         and not(NewProcessName startswith @"C:\Windows\"))
+| project TimeGenerated, Computer, NewProcessName, ParentProcessName, CommandLine, SubjectUserName
+```
+
+Defender 5007。預期誤報：管理者刻意的設定。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+Event
+| where EventLog == "Microsoft-Windows-Windows Defender/Operational" and EventID == 5007
+| extend NewValue = extract('<Data Name="New Value">([^<]*)<', 1, EventData)
+| where NewValue matches regex @"(?i)\\Exclusions\\Paths\\C:\\ProgramData\\?\s*="
+     or NewValue matches regex @"(?i)ThreatSeverityDefaultAction\\\d+ = 0x(6|9)\b"
+     or NewValue matches regex @"(?i)UILockdown = 0x1\b"
+| summarize Changes = make_list(NewValue), Count = count()
+    by Computer, Minute = bin(TimeGenerated, 1m)
+| order by Minute desc
+```
+
+Sysmon 1、7、8、11、22 一次查。預期誤報：見上方各條 Sigma 規則。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+Event
+| where Source == "Microsoft-Windows-Sysmon" and EventID in (1, 7, 8, 11, 22)
+| extend Image          = extract('<Data Name="Image">([^<]*)<', 1, EventData),
+         ParentImage    = extract('<Data Name="ParentImage">([^<]*)<', 1, EventData),
+         CommandLine    = extract('<Data Name="CommandLine">([^<]*)<', 1, EventData),
+         ImageLoaded    = extract('<Data Name="ImageLoaded">([^<]*)<', 1, EventData),
+         SourceImage    = extract('<Data Name="SourceImage">([^<]*)<', 1, EventData),
+         TargetImage    = extract('<Data Name="TargetImage">([^<]*)<', 1, EventData),
+         TargetFilename = extract('<Data Name="TargetFilename">([^<]*)<', 1, EventData),
+         QueryName      = extract('<Data Name="QueryName">([^<]*)<', 1, EventData)
+| where (EventID == 1
+         and ((Image endswith @"\svchost.exe" and ParentImage endswith @"\svchost.exe"
+               and not(CommandLine contains " -s "))
+              or Image startswith @"C:\ProgramData\Microsoft OneDrive\setup\"
+              or (ParentImage endswith @"\Taskmgr.exe" and not(Image startswith @"C:\Windows\"))))
+     or (EventID == 7 and ImageLoaded endswith @"\Rainmeter.dll"
+         and not(ImageLoaded contains @"\Program Files\Rainmeter\"
+                 or ImageLoaded contains @"\Program Files (x86)\Rainmeter\"))
+     or (EventID == 8 and TargetImage endswith @"\svchost.exe"
+         and not(SourceImage startswith @"C:\Windows\"))
+     or (EventID == 11 and TargetFilename startswith @"C:\ProgramData\Microsoft OneDrive\setup\"
+         and TargetFilename matches regex @"(?i)\.(exe|dll|bin|hlp)$")
+     or (EventID == 22
+         and QueryName matches regex @"(?i)(^|\.)(laoshu168\.shop|pakihjaknmcbag\.cn)\.?$")
+| project TimeGenerated, Computer, EventID, Image, ParentImage, CommandLine,
+          ImageLoaded, SourceImage, TargetImage, TargetFilename, QueryName
+```
+
+DNS 伺服器記錄與防火牆。預期誤報：8443 那一段會列出所有連到外部 8443 的內部主機，要再人工篩。
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+DnsEvents
+| where Name matches regex @"(?i)(^|\.)(laoshu168\.shop|pakihjaknmcbag\.cn)\.?$"
+| project TimeGenerated, Computer, ClientIP, Name, IPAddresses
+```
+
+```kusto
+// 依實驗室觀察撰寫，未在正式環境大量驗證
+CommonSecurityLog
+| where DestinationPort == 8443
+| where ipv4_is_private(SourceIP) and not(ipv4_is_private(DestinationIP))
+| summarize Count = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+    by SourceIP, DestinationIP, DeviceVendor
+| order by Count desc
+```
+
+## 沒有 SIEM：用 Get-WinEvent 查
+
+以下 PowerShell 都依實驗室觀察撰寫，未在正式環境大量驗證。請以系統管理員身分執行；只讀取事件記錄，不修改任何東西。Windows 事件記錄的 XPath 只能比對「整個字串相等」，不能用 `contains`，所以名稱有變化的條件先用 XPath 依事件 ID 篩，再用 PowerShell 比對。讀很多事件時會比較慢。
+
+先定義一個取出事件欄位的小函式，下面每一段都會用到：
+
+```powershell
+# 依實驗室觀察撰寫，未在正式環境大量驗證
+function Get-EvtFields($Record) {
+    $h = @{}
+    foreach ($d in ([xml]$Record.ToXml()).Event.EventData.Data) { $h[$d.Name] = $d.'#text' }
+    $h
+}
+$taskRe   = 'Google\s+Chrome\s+App\s+Help\s+Viewer'
+$c2Re     = '(?i)(^|\.)(laoshu168\.shop|pakihjaknmcbag\.cn)\.?$'
+$tamperRe = '(?i)\\Exclusions\\Paths\\C:\\ProgramData\\?\s*=|ThreatSeverityDefaultAction\\\d+ = 0x(6|9)\b|UILockdown = 0x1\b'
+```
+
+排程工作被建立、刪除或修改（Security 4698／4699／4702）。預期誤報：清除時的 4699。
+
+```powershell
+# 依實驗室觀察撰寫，未在正式環境大量驗證
+Get-WinEvent -LogName Security -FilterXPath '*[System[(EventID=4698 or EventID=4699 or EventID=4702)]]' -ErrorAction SilentlyContinue |
+    ForEach-Object { $f = Get-EvtFields $_; [pscustomobject]@{ Time = $_.TimeCreated; Id = $_.Id; TaskName = $f.TaskName; Content = "$($f.TaskContent)$($f.TaskContentNew)" } } |
+    Where-Object { $_.TaskName -match $taskRe -or $_.Content -like '*Microsoft OneDrive\setup*' } |
+    Select-Object Time, Id, TaskName
+```
+
+TaskScheduler 記錄（106 註冊、129 啟動程序、141 刪除、200 執行）。預期誤報：清除時的 141。
+
+```powershell
+# 依實驗室觀察撰寫，未在正式環境大量驗證
+Get-WinEvent -LogName 'Microsoft-Windows-TaskScheduler/Operational' -FilterXPath '*[System[(EventID=106 or EventID=129 or EventID=141 or EventID=200)]]' -ErrorAction SilentlyContinue |
+    ForEach-Object { $f = Get-EvtFields $_; [pscustomobject]@{ Time = $_.TimeCreated; Id = $_.Id; TaskName = $f.TaskName } } |
+    Where-Object { $_.TaskName -match $taskRe }
+```
+
+Defender 設定被改成木馬的樣子（5007）。預期誤報：管理者刻意的設定。
+
+```powershell
+# 依實驗室觀察撰寫，未在正式環境大量驗證
+Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -FilterXPath '*[System[EventID=5007]]' -ErrorAction SilentlyContinue |
+    ForEach-Object { [pscustomobject]@{ Time = $_.TimeCreated; NewValue = (Get-EvtFields $_).'New Value' } } |
+    Where-Object { $_.NewValue -match $tamperRe }
+```
+
+查詢過 C2 網域：Sysmon 22 與 DNS Client 3006／3008／3020。前兩段用 XPath 比對完整網域（快）；第三段讀出全部 Sysmon 22 再比對子網域（慢）。預期誤報：資安人員的測試。
+
+```powershell
+# 依實驗室觀察撰寫，未在正式環境大量驗證
+$names = "Data[@Name='QueryName']='laoshu168.shop' or Data[@Name='QueryName']='pakihjaknmcbag.cn'"
+Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath "*[System[EventID=22] and EventData[$names]]" -ErrorAction SilentlyContinue |
+    ForEach-Object { $f = Get-EvtFields $_; [pscustomobject]@{ Time = $_.TimeCreated; Image = $f.Image; QueryName = $f.QueryName } }
+
+Get-WinEvent -LogName 'Microsoft-Windows-DNS-Client/Operational' -FilterXPath "*[System[(EventID=3006 or EventID=3008 or EventID=3020)] and EventData[$names]]" -ErrorAction SilentlyContinue |
+    ForEach-Object { [pscustomobject]@{ Time = $_.TimeCreated; Id = $_.Id; QueryName = (Get-EvtFields $_).QueryName } }
+
+Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath '*[System[EventID=22]]' -MaxEvents 100000 -ErrorAction SilentlyContinue |
+    ForEach-Object { $f = Get-EvtFields $_; [pscustomobject]@{ Time = $_.TimeCreated; Image = $f.Image; QueryName = $f.QueryName } } |
+    Where-Object { $_.QueryName -match $c2Re }
+```
+
+Sysmon 的程序、注入、檔案事件（1、8、11，與排查工具的 F5～F7 相同條件，另加 svchost 外殼）。預期誤報：工作管理員「執行新工作」；裝在 Windows 資料夾以外、會注入 svchost 的安全軟體。
+
+```powershell
+# 依實驗室觀察撰寫，未在正式環境大量驗證
+$inst = 'C:\ProgramData\Microsoft OneDrive\setup\*'
+Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath '*[System[(EventID=1 or EventID=8 or EventID=11)]]' -MaxEvents 100000 -ErrorAction SilentlyContinue |
+    ForEach-Object { $f = Get-EvtFields $_; $f.Time = $_.TimeCreated; $f.Id = $_.Id; [pscustomobject]$f } |
+    Where-Object {
+        ($_.Id -eq 1 -and (
+            $_.Image -like $inst -or
+            ($_.ParentImage -like '*\Taskmgr.exe' -and $_.Image -notlike 'C:\Windows\*') -or
+            ($_.Image -like '*\svchost.exe' -and $_.ParentImage -like '*\svchost.exe' -and $_.CommandLine -notlike '* -s *'))) -or
+        ($_.Id -eq 8 -and $_.TargetImage -like '*\svchost.exe' -and $_.SourceImage -notlike 'C:\Windows\*') -or
+        ($_.Id -eq 11 -and $_.TargetFilename -like $inst -and $_.TargetFilename -match '\.(exe|dll|bin|hlp)$')
+    } |
+    Select-Object Time, Id, Image, ParentImage, CommandLine, SourceImage, TargetImage, TargetFilename
+```
+
+沒有 Sysmon 時的程序建立（Security 4688，需要開啟程序建立稽核）。預期誤報：工作管理員「執行新工作」。
+
+```powershell
+# 依實驗室觀察撰寫，未在正式環境大量驗證
+Get-WinEvent -LogName Security -FilterXPath '*[System[EventID=4688]]' -MaxEvents 50000 -ErrorAction SilentlyContinue |
+    ForEach-Object { $f = Get-EvtFields $_; [pscustomobject]@{ Time = $_.TimeCreated; New = $f.NewProcessName; Parent = $f.ParentProcessName; Cmd = $f.CommandLine } } |
+    Where-Object { $_.New -like 'C:\ProgramData\Microsoft OneDrive\setup\*' -or ($_.Parent -like '*\Taskmgr.exe' -and $_.New -notlike 'C:\Windows\*') }
+```
+
+### 現況快速檢查（唯讀）
+
+依實驗室觀察撰寫，未在正式環境大量驗證。只讀取，不修改任何設定。完整的檢查與清除請用[排查工具](/nezumitori/guide/)。
+
+```powershell
+# 依實驗室觀察撰寫，未在正式環境大量驗證
+# 1. 安裝資料夾：正常只有 refcount.ini
+Get-ChildItem -LiteralPath 'C:\ProgramData\Microsoft OneDrive\setup' -Force -ErrorAction SilentlyContinue |
+    Select-Object Name, Length, Attributes, LastWriteTime
+
+# 2. 排程工作，不限資料夾（被刪掉安全描述元的隱藏工作這裡看不到）
+Get-ScheduledTask | Where-Object TaskName -match 'Google\s+Chrome\s+App\s+Help\s+Viewer' |
+    Select-Object TaskPath, TaskName, State
+
+# 3. Defender 設定
+Get-MpPreference | Select-Object ExclusionPath, LowThreatDefaultAction, ModerateThreatDefaultAction,
+    HighThreatDefaultAction, SevereThreatDefaultAction, UnknownThreatDefaultAction, UILockdown
+
+# 4. 父程序不是 services.exe 的 svchost
+$procs = Get-CimInstance Win32_Process
+$servicesPid = ($procs | Where-Object { $_.Name -eq 'services.exe' -and $_.SessionId -eq 0 }).ProcessId
+$procs | Where-Object { $_.Name -eq 'svchost.exe' -and $_.ParentProcessId -ne $servicesPid } |
+    Select-Object ProcessId, ParentProcessId, SessionId, CommandLine
+
+# 5. DNS 快取與 8443 連線
+Get-DnsClientCache | Where-Object Entry -match '(^|\.)(laoshu168\.shop|pakihjaknmcbag\.cn)\.?$'
+Get-NetTCPConnection -RemotePort 8443 -ErrorAction SilentlyContinue |
+    Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort, State, OwningProcess
+```
+
+## DNS 與防火牆
+
+| 位置 | 建議 | 說明 |
+|---|---|---|
+| DNS 伺服器、DNS 防火牆 | 封鎖 `laoshu168[.]shop` 與 `pakihjaknmcbag[.]cn`，**包括所有子網域**（RPZ 或 sinkhole），並對每一筆查詢告警 | 查詢本身就是感染訊號：實驗室裡外殼一啟動就查詢 C2，外殼被結束後重生，1 秒內又查詢一次。封鎖後記錄查詢來源，即可找出受害主機 |
+| Proxy、次世代防火牆 | 以 FQDN（含萬用字元子網域）封鎖這兩個網域 | 公開警示寫的端點是 `pakihjaknmcbag[.]cn:8443`，靜態設定是 `wss://laoshu168[.]shop:8443` |
+| 防火牆 | 對工作站連出的 **TCP 8443 告警**，不要一律封鎖 | 兩批 C2 都用 8443，但正常軟體也會用。告警時優先看連線程序是 svchost 的主機 |
+| TLS 檢查 | 不要依賴 | 木馬用自製的 TLS 1.3，JA3／JA4 指紋會和瀏覽器、SChannel 不同。是否送出 SNI 未確認。WebSocket 握手不送 `User-Agent`、路徑 `/`，但在 TLS 裡面，看不到 |
+| IP 封鎖 | 目前沒有 IP 類 IOC | 實驗室沒有 DNS 伺服器，網域從未解析；靜態設定只有網域 |
+
+## 時效：證據多久會消失
+
+| 證據 | 保留情況 |
+|---|---|
+| DNS 快取 | 重新開機就清掉 |
+| DNS Client/Operational | 預設關閉，事發當時通常沒有。建議事先開啟並調大：`wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520`（排查工具的監看模式也會這樣做）；恢復預設：`/e:false /ms:1052672` |
+| Security、Sysmon、Defender、TaskScheduler 記錄 | 會被新事件覆蓋，感染太久以前的痕跡可能已經消失 |
+| 防火牆、DNS 伺服器、Proxy 記錄 | 要確認事發當時有沒有連到 C2，通常只能靠這些 |

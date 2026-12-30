@@ -1,0 +1,41 @@
+title: server_rs 排程工作建立、修改或刪除（Security 4698／4699／4702）
+id: bb27144c-7c93-43d2-88df-752356607ab9
+status: experimental
+description: |
+  server_rs 遠控木馬以排程工作持久化。工作名稱固定為「Google  Chrome App Help Viewer」（Google 與 Chrome 之間有兩個空格），
+  資料夾會變（看過 \Microsoft\Windows\DeviceDirectoryClient\ 與 \Microsoft\Windows\USB\），動作指向
+  C:\ProgramData\Microsoft OneDrive\setup\。本規則比對工作名稱結尾，或工作內容含安裝資料夾。
+  需要開啟「稽核其他物件存取事件」（Other Object Access Events）。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://exptechtw.github.io/nezumitori/research/iocs/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.privilege-escalation
+  - attack.t1053.005
+  - attack.defense-evasion
+  - attack.t1036.004
+logsource:
+  product: windows
+  service: security
+detection:
+  selection_id:
+    EventID:
+      - 4698
+      - 4699
+      - 4702
+  selection_name:
+    TaskName|endswith: '\Google  Chrome App Help Viewer'
+  selection_content:
+    - TaskContent|contains: '\ProgramData\Microsoft OneDrive\setup\'
+    - TaskContentNew|contains: '\ProgramData\Microsoft OneDrive\setup\'
+  condition: selection_id and (selection_name or selection_content)
+falsepositives:
+  - 目前沒有已知的正常軟體使用這個工作名稱或這個資料夾
+  - 排查工具清除木馬時刪除工作，會產生 4699
+level: high

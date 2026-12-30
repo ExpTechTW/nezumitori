@@ -1,0 +1,35 @@
+title: server_rs 排程工作出現在 TaskScheduler 記錄（106／129／141／200）
+id: 115bf29b-b200-4ac3-bf45-c06a0f7398cb
+status: experimental
+description: |
+  Microsoft-Windows-TaskScheduler/Operational 記錄裡出現 server_rs 的排程工作「Google  Chrome App Help Viewer」
+  （Google 與 Chrome 之間有兩個空格）：106 註冊、129 啟動程序、141 刪除、200 執行動作。
+  這個記錄在部分 Windows 上預設關閉，需要先啟用。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.t1053.005
+  - attack.defense-evasion
+  - attack.t1036.004
+logsource:
+  product: windows
+  service: taskscheduler
+detection:
+  selection:
+    EventID:
+      - 106
+      - 129
+      - 141
+      - 200
+    TaskName|endswith: '\Google  Chrome App Help Viewer'
+  condition: selection
+falsepositives:
+  - 目前沒有已知的正常軟體使用這個工作名稱
+  - 排查工具清除木馬時刪除工作，會產生 141
+level: high

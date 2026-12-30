@@ -1,0 +1,28 @@
+title: Defender 排除了整個 C:\ProgramData（事件 5007，server_rs）
+id: 69dd6396-eba3-4700-977c-3e3fad06fb8f
+status: experimental
+description: |
+  server_rs 透過 WMI MSFT_MpPreference 把 C:\ProgramData 加進 Defender 的排除路徑，Defender 記下事件 5007，
+  New Value 為 HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\ProgramData = 0x0。
+  只比對整個 C:\ProgramData（後面可接一個反斜線），不比對子資料夾：一台實際感染的電腦上，
+  某套正常的商用軟體排除了 C:\ProgramData 底下的子資料夾，舊版排查工具因此誤報。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+logsource:
+  product: windows
+  service: windefend
+detection:
+  selection:
+    EventID: 5007
+    NewValue|re: '(?i)\\Exclusions\\Paths\\C:\\ProgramData\\?\s*='
+  condition: selection
+falsepositives:
+  - 管理者刻意排除整個 C:\ProgramData（不建議的設定）
+level: high

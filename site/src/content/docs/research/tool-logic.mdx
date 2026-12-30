@@ -1,0 +1,246 @@
+---
+title: 排查工具的判斷邏輯
+description: nezumitori-server-rs 2.1.1 每一項檢查（A1～H）的確切條件、等級與範圍，判定與結束代碼的規則，報告檔、監看模式的運作方式與已知限制。
+sidebar:
+  order: 14
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+結論：排查工具只認得 server_rs 這一隻木馬的已知痕跡。判定只看「高」等級的發現在「現況」還是「歷史」：現況有「高」是 2，只有歷史的「高」或只有「中」是 1，什麼都沒有是 0。檢查只讀取，不修改任何東西；只有按下清除（或加 `--remediate`）才會動手，清除的細節見[清除流程](/nezumitori/research/remediation/)。
+
+本頁依 2.1.1 版的原始碼（repo 的 `server-rs/src/`）整理，條件寫的是程式實際的比對方式。操作方式請看[使用指南](/nezumitori/guide/)。
+
+<Aside type="note" title="版本">
+實驗室驗證的是 2.1.1 版（`TOOL_VERSION` 為 `2.1.1 Rust (2026-12-30)`）。開源時 exe 改名為 `nezumitori-server-rs.exe`，檢查、清除、監看的程式碼沒有改，所以沒有重新進實驗 VM 驗證。驗證紀錄見[研究方法與驗證](/nezumitori/research/methodology/)。
+</Aside>
+
+## 執行順序
+
+<Steps>
+
+1. 取得 `SeDebugPrivilege`（讀取其他程序的模組與命令列需要）。
+2. 依序執行 A 到 H 八個步驟。每一筆發現都有代號、等級、範圍、標題與內容；有些發現同時把對應的程序、排程工作、檔案或 Defender 設定記成「清除對象」。
+3. 依全部發現算出判定，寫出 `report-before.txt`、`findings-before.json`、`findings-before.csv`。
+4. 只有清除時：依清除對象動手，等 10 秒，再從 A 到 H 完整檢查一次，寫出 `report-after.*`。
+
+</Steps>
+
+沒有以系統管理員身分執行時，Defender 設定、Security 記錄、其他使用者的資料夾與部分程序讀不到，D5 直接略過，結果會不完整；純文字模式會忽略 `--remediate`。
+
+## 等級與範圍
+
+| 項目 | 值 | 意思 |
+|---|---|---|
+| 等級 | 高 | 這隻木馬特有的痕跡，正常電腦不應該出現 |
+| 等級 | 中 | 可疑，但也可能是正常軟體或只是收到附件，要人工確認 |
+| 等級 | 資訊 | 參考用，不影響判定 |
+| 範圍 | 現況 | 現在還在的東西：檔案、排程工作、程序、設定、DNS 快取、連線 |
+| 範圍 | 歷史 | 事件記錄裡的過去活動 |
+
+報告裡的順序是：等級（高、中、資訊）→ 範圍（現況、歷史）→ 代號。
+
+## 判定與結束代碼
+
+由上往下比對，第一個成立的就是結果：
+
+| 順序 | 條件 | 結束代碼 | 判定文字 |
+|---|---|---|---|
+| 1 | 有現況的「高」，而且全部都是 D3 | 2 | 記憶體中仍有木馬：被注入的系統服務會重新開出木馬外殼。沒有找到木馬檔案或排程工作，請立刻重新開機，開機後再執行一次排查 |
+| 2 | 有現況的「高」 | 2 | 確認感染（現在仍有木馬痕跡） |
+| 3 | 有歷史的「高」 | 1 | 曾經感染：事件記錄有木馬活動，但目前沒有找到木馬檔案、工作或程序 |
+| 4 | 有任何「中」 | 1 | 有可疑項目，需要人工確認 |
+| 5 | 以上都不成立 | 0 | 未發現這個木馬的痕跡 |
+
+其他規則：
+
+- **結束代碼 3**：寫入報告失敗、程式錯誤，或命令列有不認得的參數。
+- **清除後**：結束代碼取「清除後複查」的判定，不是清除前的。
+- **純文字監看**（`--monitor`）：只監看、不檢查。有任何一筆「警報」是 2，否則 0。
+- **視窗版**：取最後一次檢查或清除的判定；這次開啟期間監看出現過「警報」，而判定小於 2 時改為 2。沒有做過檢查時是 0。
+
+## A：安裝資料夾
+
+| 代號 | 等級 | 範圍 | 條件 | 清除對象 |
+|---|---|---|---|---|
+| A1 | 高 | 現況 | `C:\ProgramData\Microsoft OneDrive\setup\` 這一層裡，副檔名為 `.exe`、`.dll`、`.bin`、`.hlp` 的檔案 | 是，隔離 |
+
+- 每個檔案都算 SHA-256，符合已知樣本時在內容註明是哪一個檔案。
+- `.hlp` 再檢查是不是鍵盤側錄格式（判斷方式見 B4），符合時註明。報告不顯示側錄內容。
+- 資料夾裡正常只有 OneDrive 安裝程式的 `refcount.ini`，不會被列入。
+- 資料夾不存在或是空的，只寫在「檢查備註」。
+
+## B：檔案掃描
+
+掃描範圍：`%ProgramData%`、`%SystemDrive%\Users`、`%SystemRoot%\Temp`，以及目前可讀取的光碟機與卸除式磁碟根目錄。不進入連結（reparse point），略過安裝資料夾（A1 已經看過）與工具自己的報告資料夾。加 `--no-file-scan` 時整個 B 略過。
+
+每個檔案依下列順序比對，第一個符合的就停：
+
+| 順序 | 代號 | 條件 | 等級 | 清除對象 |
+|---|---|---|---|---|
+| 1 | （只寫備註） | 大小與 SHA-256 符合 476,464 bytes 的 Rainmeter 原版程式，檔名是 `SkinInstaller.exe`，而且在 `Program Files\Rainmeter\` 或 `Program Files (x86)\Rainmeter\` 底下：正常安裝的 Rainmeter | — | 否 |
+| 1 | B1 | 大小等於五個已知檔案之一，而且 SHA-256 相符。在固定磁碟上：ZIP 或 IMG 是「中」，exe、dll、bin 是「高」 | 中／高 | 固定磁碟上的才是，隔離 |
+| 1 | B1 | 同上，但在光碟或隨身碟上 | 中 | 否 |
+| 2 | B2 | 檔名是 `Rainmeter.bin`（正常的 Rainmeter 沒有這個檔案） | 固定磁碟「高」，其他「中」 | 固定磁碟上的才是 |
+| 3 | B3 | 檔名是 `Rainmeter.dll`，不在上述兩個 Rainmeter 安裝目錄 | 同資料夾有 `Rainmeter.bin` 而且在固定磁碟「高」，其他「中」 | 「高」的才是 |
+| 4 | B4 | 副檔名 `.hlp`、小於 50 MiB、內容符合鍵盤側錄格式 | 高 | 固定磁碟上的才是 |
+| 5 | B5 | 副檔名是 `.zip`、`.img`、`.iso`、`.rar`、`.7z`，而且檔名含「稽查名單」「違規違紀」「請在電腦端查閱」「稅務審查通告」其中之一 | 中 | 固定磁碟上的才是，隔離 |
+
+- 先比大小再算雜湊，所以大部分檔案不用算 SHA-256。五個已知檔案的大小與雜湊見[入侵指標](/nezumitori/research/iocs/)。
+- 光碟或隨身碟上的樣本只代表「收到過、可能再被點開」，不代表電腦已被安裝木馬，所以列「中」、不清除，建議退出光碟後刪除原始 ZIP、IMG。
+- **鍵盤側錄格式**：讀檔案前 514 bytes，至少要有 10 bytes；開頭是 `FF FE`；從第 4 個位元組起每隔一個位元組取樣，至少 80% 是 `0x62`。原因是木馬把 UTF-16LE 文字逐位元組 XOR `0x62`，英數字的高位元組 `0x00` 就變成 `0x62`。
+- B5 的關鍵字刻意不用太短的「稅務審查」，因為 B5 的檔案會被隔離，太短會連正常的稅務文件一起隔離。
+
+## C：排程工作
+
+用工作排程器的 COM 介面（`ITaskService`）從根資料夾往下列出全部工作，包含隱藏工作（`TASK_ENUM_HIDDEN`）。名稱比對一律用：
+
+```text
+(?i)Google\s+Chrome\s+App\s+Help\s+Viewer
+```
+
+不限定資料夾，空格數也不限，因為實驗室樣本放在 `\Microsoft\Windows\DeviceDirectoryClient\`，實際感染的電腦放在 `\Microsoft\Windows\USB\`。
+
+| 代號 | 等級 | 範圍 | 條件 | 清除對象 |
+|---|---|---|---|---|
+| C1 | 高 | 現況 | 工作名稱符合上面的規則 | 是，刪除工作 |
+| C2 | 高 | 現況 | 名稱不符合，但動作的執行路徑或參數含安裝資料夾 | 是，刪除工作 |
+| C3 | 中 | 現況 | 工作在 `\Microsoft\Windows\` 底下，執行路徑含 `\ProgramData\`、`\Users\` 或 `\Temp\`（不分大小寫），而且不是 `\ProgramData\Microsoft\Windows Defender\` | 否 |
+| C4 | 高 | 現況 | 登錄 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows` 本身，以及它往下一層的每個子機碼裡，有名稱符合的機碼，但 C1、C2 沒有列到同一個工作 | 否 |
+| C5 | 高 | 現況 | `%SystemRoot%\System32\Tasks\Microsoft\Windows` 本身，以及它往下一層的每個資料夾裡，有名稱符合的工作檔，但 C1、C2 沒有列到同一個工作 | 否 |
+
+C4、C5 用來找「工作清單看不到的工作」：工作被刪掉安全描述元時，COM 列舉不到，但登錄與工作檔還在。實驗室的樣本沒有這樣做（工作只設了 Hidden 旗標），所以 C4、C5 在實驗室從未出現。它們不是清除對象，工具不會自動刪除這兩處。
+
+## D：程序
+
+用 WMI `Win32_Process` 列出程序（路徑、命令列、父程序、session），用 `Win32_Service` 找出哪些程序承載系統服務。`services.exe` 指 session 0、位在 `System32` 的那一個。
+
+| 代號 | 等級 | 範圍 | 條件 | 清除對象 |
+|---|---|---|---|---|
+| D1 | 高 | 現況 | 程式路徑在安裝資料夾底下 | 是，結束程序 |
+| D2 | 高 | 現況 | 名稱是 `svchost.exe`，但路徑不是 `%SystemRoot%\System32\svchost.exe` 或 `%SystemRoot%\SysWOW64\svchost.exe` | 是，結束程序 |
+| D3 | 高 | 現況 | 路徑正確的 `svchost.exe`，父程序不是 `services.exe` | 見下方 |
+| D4 | 中 | 現況 | 父程序是 `services.exe` 的 `svchost.exe`，沒有承載任何服務、命令列沒有 ` -s `、在使用者 session（不是 0） | 否 |
+| D5 | 高 | 現況 | 程序載入了 Rainmeter 安裝目錄以外的 `Rainmeter.dll`（需要系統管理員權限，用 Toolhelp32 列模組） | 是，結束程序 |
+
+D3 的處理：
+
+- 父程序本身承載系統服務時，把父程序記為「被注入的服務」。實驗室裡就是工作排程器的 svchost（`-k netsvcs -p -s Schedule`）。
+- 工具**不會結束被注入的服務**，因為那是 Windows 系統服務；只有重新開機才清得掉。
+- D3 這個 svchost 自己沒有承載服務時（木馬外殼就是這樣），才把它列為清除對象。
+
+## E：Defender 設定
+
+讀 WMI `ROOT\Microsoft\Windows\Defender` 的 `MSFT_MpPreference`。讀不到（沒有安裝 Defender、被其他防毒取代或權限不足）時只寫備註。
+
+| 代號 | 等級 | 範圍 | 條件 | 清除對象 |
+|---|---|---|---|---|
+| E1 | 高 | 現況 | 排除路徑去掉結尾的 `\` 後，**完全等於** `C:\ProgramData`（或 `%ProgramData%`） | 是，移除這一筆排除 |
+| E2 | 中 | 現況 | 排除路徑是整個磁碟根目錄、`%SystemDrive%\Users`、`%SystemRoot%`、`%SystemRoot%\Temp`、`%SystemDrive%\Users\Public`，或含 `\AppData` | 否 |
+| E3 | 4 個以上「高」，否則「中」 | 現況 | `Low`、`Moderate`、`High`、`Severe`、`Unknown` 五個 `ThreatDefaultAction` 中，值是 6（允許）或 9（不處理）的 | 是，恢復預設 |
+| E4 | 中 | 現況 | `UILockdown` 為 True | 是，解除鎖定 |
+| E5 | 中 | 現況 | `DisableRealtimeMonitoring`、`DisableBehaviorMonitoring`、`DisableIOAVProtection`、`DisableScriptScanning` 任一為 True | 否 |
+| E6 | 資訊 | 歷史 | `MSFT_MpThreatDetection` 的偵測紀錄，檔案路徑含 `Microsoft OneDrive\setup`、`Rainmeter`、`稽查名單`、`違規違紀` 或 `稅務審查通告` | 否 |
+
+E1 只認「整個 `C:\ProgramData`」。`C:\ProgramData` 底下的子資料夾不算：一台實際感染的電腦上，某套正常的商用軟體排除了 `C:\ProgramData` 底下自己的資料夾，舊版規則把它誤判了（見下方 F3）。
+
+E 步驟另外把 Defender 的即時防護狀態、病毒碼版本與日期、竄改防護狀態寫進備註。
+
+## F：事件記錄
+
+事件記錄用 `EvtQuery` 由新到舊讀取。XPath 只依事件 ID 篩選，內容由程式比對（Sysmon 22 例外，見 F4）。記錄不存在或讀取失敗時只寫備註；沒有安裝 Sysmon 時 F4～F7 略過。
+
+| 代號 | 等級 | 範圍 | 來源與事件 | 讀取上限 | 條件 |
+|---|---|---|---|---|---|
+| F1 | 高 | 歷史 | Security 4698（建立）、4699（刪除）、4702（修改） | 不限 | `TaskName` 符合工作名稱規則，或 `TaskContent`、`TaskContentNew` 含安裝資料夾 |
+| F2 | 高 | 歷史 | TaskScheduler/Operational 106（註冊）、129（啟動程序）、141（刪除）、200（執行） | 不限 | `TaskName` 符合工作名稱規則 |
+| F3 | 高 | 歷史 | Windows Defender/Operational 5007 | 不限 | `New Value` 符合下列三個規則之一；同一分鐘的多筆合併成一項 |
+| F4 | 高 | 歷史 | Sysmon 22 | 不限 | `QueryName` **完全等於** `laoshu168.shop` 或 `pakihjaknmcbag.cn`（直接寫在 XPath 裡） |
+| F5 | 高 | 歷史 | Sysmon 1 | 最新 100,000 筆（1、8、11 合計） | `Image` 在安裝資料夾底下；或 `ParentImage` 是 `%SystemRoot%\System32\Taskmgr.exe` 而 `Image` 不在 `%SystemRoot%` 底下 |
+| F6 | 高 | 歷史 | Sysmon 8 | 同上 | `SourceImage` 在安裝資料夾底下；或 `SourceImage` 不在 `%SystemRoot%` 底下而 `TargetImage` 是 `%SystemRoot%\System32\svchost.exe` |
+| F7 | 高 | 歷史 | Sysmon 11 | 同上 | `TargetFilename` 在安裝資料夾底下，而且不是 `refcount.ini` |
+| F8 | 高 | 歷史 | Security 4688 | 最新 50,000 筆 | 與 F5 相同，欄位改用 `NewProcessName`、`ParentProcessName` |
+
+F3 的三個規則（不分大小寫，比對 `New Value` 的內容）：
+
+```text
+Exclusions\\Paths\\C:\\ProgramData\\?\s*=
+ThreatSeverityDefaultAction\\\d+ = 0x(6|9)\b
+UILockdown = 0x1\b
+```
+
+第一條只認排除整個 `C:\ProgramData`（後面最多接一個 `\`，再接 `=`）。2.1 版以前只看開頭，所以 `C:\ProgramData\` 底下子資料夾的排除也會算進去。
+
+清除會讓歷史項目變多：實驗室視窗版的測試裡，歷史項目從清除前的 16 項變成清除後 19 項、重新開機後 20 項。清除時刪除工作會產生 Security 4699 與 TaskScheduler 141，兩者都在 F1、F2 的比對範圍內；增加的項目沒有逐筆核對。
+
+## G：DNS 與網路連線
+
+C2 網域的比對方式（G1、G2、監看的 DNS 快取）：去掉前後空白與結尾的 `.`，不分大小寫，等於 C2 網域本身或是它的子網域。
+
+| 代號 | 等級 | 範圍 | 條件 |
+|---|---|---|---|
+| G1 | 高 | 現況 | DNS 快取（WMI `MSFT_DNSClientCache`）有 C2 網域或子網域 |
+| G2 | 高 | 歷史 | DNS-Client/Operational 3006、3008、3020（最新 100,000 筆）的 `QueryName` 是 C2 網域或子網域；每個網域只報一次 |
+| G3 | 擁有者是 `svchost.exe` 或是已列為清除對象的程序時「高」，其他「資訊」 | 現況 | WMI `MSFT_NetTCPConnection` 裡遠端埠是 8443 的連線 |
+| G4 | 資訊 | 現況 | `hosts` 檔有任一行含 C2 網域字串 |
+
+G 步驟沒有清除對象。DNS Client 記錄預設是關閉的，所以 G2 通常只有開過監看模式（或事先手動開啟）的電腦才看得到。
+
+## H：Telegram Desktop
+
+檢查每個使用者是否有 `AppData\Roaming\Telegram Desktop\tdata`。有的話只寫備註，並在判定是 2 或歷史有「高」時，建議用手機結束 Telegram 的其他工作階段。H 不產生發現，也不影響判定。
+
+## 報告檔
+
+預設報告資料夾是 `C:\server_rs-triage\<電腦名稱>-<yyyyMMdd-HHmmss>`；沒有系統管理員權限時是 `%TEMP%\server_rs-triage-<電腦名稱>-<時間>`。可用 `--out` 指定。
+
+| 檔案 | 內容 |
+|---|---|
+| `report-before.txt`、`report-after.txt` | 工具版本、電腦、使用者、是否為系統管理員、時間、作業系統版本與上次開機時間、判定、排序後的發現、檢查備註、建議 |
+| `findings-before.json`、`findings-after.json` | 發現項目陣列，欄位 `Id`、`Severity`（`High`／`Medium`／`Info`）、`Scope`（`Current`／`History`）、`Title`、`Detail` |
+| `findings-before.csv`、`findings-after.csv` | 同上，欄位 `Id`、`Severity`、`Scope`、`Title`、`Detail`，每格加雙引號 |
+| `remediation-log.txt` | 清除時每一步的時間與結果 |
+| `quarantine.zip` | 被隔離的檔案（`NNN_<原檔名>.quarantined`）與 `manifest.txt`（每行是 SHA-256、兩個空格、原路徑）。內含活的木馬與鍵盤側錄內容 |
+| `monitor-<時間>.log` | 監看紀錄，每行是時間、等級（資訊、正常、注意、警報）與內容 |
+
+文字檔都是 UTF-8 含 BOM；報告與監看紀錄用 CRLF 換行。
+
+## 監看模式
+
+監看只看開始之後的活動，也只認得已知的 C2 網域。它在背景執行緒每 5 秒跑一輪：
+
+| 間隔 | 檢查 | 等級 |
+|---|---|---|
+| 每輪（5 秒） | DNS 快取（`MSFT_DNSClientCache`）有 C2 網域或子網域；同時記下解析到的 IP | 警報 |
+| 每輪 | DNS-Client/Operational 中，**開始監看之後**的 3006、3008、3020，`QueryName` 完全等於 C2 網域（XPath，每輪最多 200 筆） | 警報 |
+| 每輪 | 遠端位址是上面記下的 C2 IP 的 TCP 連線 | 警報 |
+| 每輪 | 遠端埠 8443 的 TCP 連線（已在上一列回報的 IP 除外） | 擁有者是 `svchost.exe` 或程式在安裝資料夾：警報；其他：注意 |
+| 每 6 輪（30 秒，第 1、7、13… 輪） | 安裝資料夾裡的 `.exe`、`.dll`、`.bin`、`.hlp` | 警報 |
+| 每 6 輪 | 名稱符合，或執行路徑含安裝資料夾的排程工作（與 C1、C2 相同） | 警報 |
+
+其他行為：
+
+- **開啟 DNS Client 記錄**：開始時用 `wevtutil gl` 讀取狀態。關閉或上限小於 20 MB（20,971,520 bytes）時，執行 `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`，必要時加 `/ms:20971520`。關閉工具後仍會繼續記錄，之後檢查時 G2 看得到。恢復預設：`/e:false /ms:1052672`。沒有系統管理員權限時不開啟，只看 DNS 快取與連線。
+- **去重**：每筆紀錄有一個鍵值，同一件事只回報一次。鍵值分別是 DNS 快取的名稱加位址、DNS 記錄的查詢名稱、連線的遠端位址加埠加 PID、檔案路徑、工作完整路徑。
+- **DNS 快取的空位址列**：同一個名稱另有帶位址的列時，略過沒有位址的列（例如查不到 AAAA）。
+- **心跳**：每 120 輪（10 分鐘）寫一行「已監看 N 分鐘，沒有發現木馬活動」或「共 N 筆警報」，證明一直在跑。
+- **錯誤**：同一種讀取失敗只顯示一次。
+- **視窗版**：出現警報時跳出警告視窗（開著時新的警報接在後面，最多顯示 6 筆）、工作列按鈕閃爍、切到「監看」分頁；紀錄檔放在這次的報告資料夾。
+- **純文字**：`--monitor` 一直監看到按 Ctrl+C；加 `--minutes N` 則 N 分鐘後停止，最多再等 10 秒讓紀錄寫完。
+
+## 已知限制
+
+- **只認得這一隻木馬**。結果是 0 只代表沒有找到 server_rs 的已知痕跡，不代表電腦沒有其他問題。
+- **C2 網域靠清單**。新批次換了網域，G1、G2、F4 與監看的 DNS 檢查都認不出來，只剩 8443 埠、安裝資料夾、排程工作名稱這些穩定特徵。
+- **子網域比對不一致**：G1、G2 與監看的 DNS 快取會比對子網域；F4（Sysmon 22）與監看的 DNS Client 記錄是在 XPath 裡比對完整網域，**不含子網域**；G4 是字串包含。
+- **安裝資料夾只看最上層的四種副檔名**：A1 不進入子資料夾，也不看其他副檔名的檔案；B 又略過整個安裝資料夾（含子資料夾）。所以木馬字串裡的 `plugins\` 資料夾與 `install.lock` 這類檔案不會被回報或清除。服務、資源回收筒與 Prefetch 也不檢查。
+- **檔案掃描範圍有限**：只掃 `%ProgramData%`、`%SystemDrive%\Users`、`%SystemRoot%\Temp` 與光碟、卸除式磁碟。其他固定磁碟（例如 `D:\`）與系統碟的其他資料夾不掃。
+- **被隱藏的工作只看兩層**：C4、C5 只看 `\Microsoft\Windows\` 本身與它的直接子資料夾。
+- **事件記錄會被覆蓋**：感染太久以前的歷史可能已經不在。Sysmon 1、8、11 只讀最新 100,000 筆，Security 4688 只讀最新 50,000 筆。沒有安裝 Sysmon 時 F4～F7 沒有資料；沒有開程序建立稽核時 F8 沒有資料。
+- **DNS Client 記錄預設關閉**，G2 通常沒有資料。
+- **只看 Microsoft Defender**：裝了其他防毒、Defender 被停用時，E 步驟讀不到設定。E5 只回報，不會被清除還原。
+- **看不到網路流量內容**：工具不解密 C2 通訊，也不解碼側錄檔；側錄內容只交給資安人員。
+- **確認哪些帳號外洩**、Telegram 工作階段是否被盜用，工具都無法判斷。
+- **木馬取得過 SYSTEM 權限**，理論上可以竄改工具讀到的資訊。高風險電腦請以重灌為準。
+- **沒有看過 C2 下發指令**：實驗室連不到 C2，C2 下發額外模組後會留下什麼痕跡未確認，工具也沒有對應的檢查。payload 裡有 `\install.lock`、`\plugins\install.lock` 字串，研判是外掛安裝標記，實驗室裡從沒出現過。
+- **只在一種環境驗證過**：實驗 VM 是英文介面的 Windows 10 Pro 22H2。繁體中文 Windows、Windows 11、裝了其他防毒的電腦都沒有實測。

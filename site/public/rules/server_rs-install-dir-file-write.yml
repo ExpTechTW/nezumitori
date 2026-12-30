@@ -1,0 +1,33 @@
+title: server_rs 安裝資料夾出現可執行檔或資料檔
+id: 0e8aa58e-12a9-45c1-a691-cd098ff725dc
+status: experimental
+description: |
+  在 C:\ProgramData\Microsoft OneDrive\setup\ 建立 .exe、.dll、.bin 或 .hlp。實驗室裡木馬寫入誘餌 exe、Rainmeter.dll、
+  Rainmeter.bin，之後鍵盤側錄檔 <exe 主檔名>.hlp 也寫在這裡。正常的 OneDrive 這裡只有 refcount.ini。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.persistence
+  - attack.defense-evasion
+  - attack.t1036.005
+  - attack.collection
+  - attack.t1056.001
+logsource:
+  category: file_event
+  product: windows
+detection:
+  selection:
+    TargetFilename|startswith: 'C:\ProgramData\Microsoft OneDrive\setup\'
+    TargetFilename|endswith:
+      - '.exe'
+      - '.dll'
+      - '.bin'
+      - '.hlp'
+  condition: selection
+falsepositives:
+  - 未確認：OneDrive 安裝程式是否會在這裡放可執行檔（實驗室的乾淨系統沒有看過）
+level: high

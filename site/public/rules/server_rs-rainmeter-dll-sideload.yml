@@ -1,0 +1,32 @@
+title: 在 Rainmeter 安裝目錄以外載入 Rainmeter.dll（server_rs 側載）
+id: 27d4e69d-33b8-4994-b115-2e0e2fd4fe6b
+status: experimental
+description: |
+  server_rs 的誘餌 exe 是有效簽章的 Rainmeter SkinInstaller（改名），它會載入同目錄未簽章的惡意 Rainmeter.dll。
+  實驗室看到它先從光碟（掛載的 IMG）載入，之後從 C:\ProgramData\Microsoft OneDrive\setup\ 載入。
+  依實驗室觀察撰寫，未在正式環境大量驗證。Sysmon 設定必須記錄這類 DLL 的 ImageLoad（事件 7）。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1574.001
+  - attack.t1574.002
+logsource:
+  category: image_load
+  product: windows
+detection:
+  selection:
+    ImageLoaded|endswith: '\Rainmeter.dll'
+  filter_main_rainmeter:
+    ImageLoaded|startswith:
+      - 'C:\Program Files\Rainmeter\'
+      - 'C:\Program Files (x86)\Rainmeter\'
+  condition: selection and not filter_main_rainmeter
+falsepositives:
+  - 裝在其他位置或可攜版的 Rainmeter
+level: high

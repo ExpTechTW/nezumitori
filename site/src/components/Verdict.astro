@@ -1,0 +1,12 @@
+---
+/**
+ * 判定的顏色標籤，顏色與工具橫幅相同：red 確認感染、記憶體中仍有木馬、監看警報；amber 曾經感染；green 未發現；blue 尚未檢查。
+ */
+interface Props {
+	tone: 'red' | 'amber' | 'green' | 'blue';
+}
+
+const { tone } = Astro.props;
+---
+
+<span class:list={['nz-verdict', `nz-verdict--${tone}`]}><slot /></span>

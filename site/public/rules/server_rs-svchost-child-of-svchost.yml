@@ -1,0 +1,31 @@
+title: 由另一個 svchost 開出、沒有 -s 的 svchost.exe（server_rs 外殼）
+id: 5e931106-43e4-40de-a93e-5264eec2a4d1
+status: experimental
+description: |
+  server_rs 注入工作排程器服務（svchost.exe -k netsvcs -p -s Schedule）後，由它開出 svchost.exe -k netsvcs。
+  這個外殼帶 SYSTEM 權杖、放在使用者的 session，命令列沒有 -s <服務名>，父程序也不是 services.exe。
+  被結束後，被注入的服務會在 1 秒內再開一個。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.privilege-escalation
+  - attack.t1055
+  - attack.t1036.005
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith: '\svchost.exe'
+    ParentImage|endswith: '\svchost.exe'
+  filter_main_service:
+    CommandLine|contains: ' -s '
+  condition: selection and not filter_main_service
+falsepositives:
+  - 未確認：正常的 Windows 是否有 svchost 開出 svchost 的情況（實驗室的乾淨系統沒有看過）
+level: high

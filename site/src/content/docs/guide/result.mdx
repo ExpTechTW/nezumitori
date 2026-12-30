@@ -1,0 +1,61 @@
+---
+title: 看懂結果
+description: 紅、黃、綠的判定代表什麼，數字卡、發現項目與「建議」分頁怎麼看。
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+import Verdict from '../../../components/Verdict.astro';
+import clean from '../../../assets/screens/18-clean.png';
+import detail from '../../../assets/screens/06-detail.png';
+import advice from '../../../assets/screens/07-advice.png';
+
+先看橫幅的**顏色與大字**，它就是結論。
+
+## 判定與下一步
+
+| 判定 | 意思 | 下一步 |
+|---|---|---|
+| <Verdict tone="green">未發現這個木馬</Verdict> | 沒有找到這隻木馬的任何痕跡 | 不用處理。可以選擇[監看](/nezumitori/guide/monitor/)一段時間 |
+| <Verdict tone="red">確認感染</Verdict> | 這台電腦**現在**仍有木馬 | 立刻斷網，[清除](/nezumitori/guide/clean/) |
+| <Verdict tone="red">記憶體中仍有木馬</Verdict> | 清除後出現：檔案已清掉，但木馬還在系統服務的記憶體裡 | [重新開機](/nezumitori/guide/reboot/)，重新開機前不要輸入任何密碼 |
+| <Verdict tone="amber">曾經感染</Verdict> | 現在找不到木馬，但事件記錄顯示它來過 | 用另一台裝置[更改密碼](/nezumitori/guide/after/)，必要時找資訊人員 |
+| <Verdict tone="red">監看發現木馬活動</Verdict> | [監看](/nezumitori/guide/monitor/)時看到電腦查詢或連到木馬的伺服器，或木馬又出現 | 立刻斷網，重新檢查，把報告交給資訊人員 |
+
+<Shot src={clean} alt="綠色「未發現這個木馬」的畫面" caption="乾淨的電腦：綠色「未發現這個木馬」，數字都是 0。" />
+
+<Aside type="caution" title="綠色不代表電腦完全安全">
+工具只認得 server_rs 這一隻。如果你懷疑中了其他病毒，請另外用防毒軟體掃描，或找資訊人員。
+</Aside>
+
+## 數字卡
+
+| 卡片 | 意思 |
+|---|---|
+| 高風險 | 幾乎可以確定是這隻木馬的痕跡，例如木馬檔案、木馬的排程工作 |
+| 中風險 | 還沒有執行、但要處理的東西，例如光碟或隨身碟上的木馬檔案、檔名像釣魚附件的壓縮檔 |
+| 現況 / 歷史 | 「現況」是**現在**還在的東西；「歷史」是事件記錄裡**過去**發生的事。清除後現況會變少，歷史會保留 |
+| 掃描檔案 | 檢查了多少個檔案 |
+
+## 發現項目
+
+「發現項目」分頁列出每一筆發現。點一下任何一列，下方會顯示詳細內容：
+
+<Shot src={detail} alt="選取一筆 D3 發現，下方顯示詳細說明" caption="選取的是 D3「svchost.exe 的父程序不是 services.exe」：木馬把自己注入了 Windows 的系統服務，清除後必須重新開機。" />
+
+| 欄位 | 意思 |
+|---|---|
+| 等級 | 高、中，或「資訊」（只是記錄，不算風險） |
+| 範圍 | 現況或歷史 |
+| 代號 | 檢查項目的編號，例如 A1 是木馬資料夾裡的檔案。資訊人員可以對照[研究報告的檢查代號](/nezumitori/research/tool-logic/) |
+| 說明 | 這一筆是什麼 |
+
+## 建議分頁
+
+「建議」分頁依照判定，用條列告訴你接下來要做什麼，也列出報告檔案的位置：
+
+<Shot src={advice} alt="建議分頁，列出判定、建議步驟與報告檔案" caption="「建議」分頁。報告檔 report-before.txt 可以直接交給資訊人員。" />
+
+判定是紅色「確認感染」時，接著做[第 2 步：清除](/nezumitori/guide/clean/)。

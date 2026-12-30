@@ -1,0 +1,90 @@
+---
+title: 第 2 步：清除
+description: 判定是紅色「確認感染」時，先斷網，再用工具清除木馬；看懂確認視窗與清除後的兩種結果。
+sidebar:
+  order: 5
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+import Verdict from '../../../components/Verdict.astro';
+import confirm from '../../../assets/screens/08-confirm.png';
+import confirmNoD3 from '../../../assets/screens/08b-confirm-no-d3.png';
+import cleaning from '../../../assets/screens/09-cleaning.png';
+import cleaned from '../../../assets/screens/10-cleaned-reboot.png';
+import cleanedNoD3 from '../../../assets/screens/10b-cleaned-no-d3.png';
+
+只有判定是 <Verdict tone="red">確認感染</Verdict> 時才需要清除。清除大約 20 秒，**不會動到你的文件、照片或其他程式**。
+
+## 清除前
+
+<Steps>
+
+1. **斷網**：拔掉網路線；用 Wi-Fi 的話，按右下角的網路圖示，把 Wi-Fi 關掉（或開啟飛航模式）。這樣木馬就無法再和攻擊者通訊。
+
+2. **存好其他程式的工作**：之後可能要重新開機。
+
+3. **不要在這台電腦上輸入任何密碼**，直到整個流程做完。
+
+</Steps>
+
+## 開始清除
+
+<Steps>
+
+1. 按右上角紅色的 **清除木馬**（或按 <kbd>R</kbd>）。
+
+2. 確認視窗會列出**即將執行的動作**。內容依你的電腦而不同，有兩種情況：
+
+	<Tabs>
+	<TabItem label="木馬正在執行（最常見）">
+	<Shot src={confirm} alt="確認清除視窗：結束木馬程序 1 個、刪除排程工作 1 個、隔離並刪除檔案 4 個、還原 Defender 設定 3 項，以及必須重新開機的提醒" caption="木馬正在執行，而且注入了系統服務。黃色提醒：清除後必須重新開機。" />
+	</TabItem>
+	<TabItem label="木馬沒有在執行">
+	<Shot src={confirmNoD3} alt="確認清除視窗：刪除排程工作 1 個、隔離並刪除檔案 3 個、還原 Defender 設定 3 項，以及不必急著重新開機的說明" caption="木馬檔案還在，但沒有在執行（例如電腦重新開機後木馬沒有再啟動）。不必急著重新開機。" />
+	</TabItem>
+	</Tabs>
+
+	| 項目 | 工具會做什麼 |
+	|---|---|
+	| 結束木馬程序 | 關掉正在執行的木馬 |
+	| 刪除排程工作 | 刪掉讓木馬每次開機自動執行的設定 |
+	| 隔離並刪除檔案 | 把木馬檔案壓縮進 `quarantine.zip`，再從原位置刪除 |
+	| 還原 Defender 設定 | 把木馬對 Windows Defender 做的修改改回來 |
+
+3. 確認沒問題，按 **開始清除**。不想清除就按「取消」，不會有任何改變。
+
+4. 清除中，右邊會自動切到「清除紀錄」分頁。**清除完成前不能關閉視窗**：
+
+	<Shot src={cleaning} alt="清除中的畫面，清除紀錄逐筆出現" caption="清除中。工具結束木馬後會等幾秒，確認系統服務有沒有再開出新的木馬。" />
+
+5. 清除完成後，工具會等 10 秒，再自動檢查一次。
+
+</Steps>
+
+## 清除後的兩種結果
+
+<Tabs>
+<TabItem label="紅色：記憶體中仍有木馬">
+<Shot src={cleaned} alt="清除後紅色「記憶體中仍有木馬」，右上角紅色「重新開機」按鈕" caption="木馬檔案、排程工作、Defender 設定都已清掉，但木馬還在 Windows 系統服務的記憶體裡。「重新開機」變成紅色。" />
+
+工具不會強制結束 Windows 的系統服務（那樣可能讓電腦當機），所以**必須重新開機**才能把記憶體裡的木馬清掉。重新開機前，木馬仍在記錄鍵盤，**不要輸入任何密碼**。
+
+下一步：[第 3 步：重新開機與再檢查](/nezumitori/guide/reboot/)。
+</TabItem>
+<TabItem label="黃色：曾經感染">
+<Shot src={cleanedNoD3} alt="清除後黃色「曾經感染」，有「開始監看」按鈕" caption="木馬沒有在執行，清除後就是「曾經感染」。「重新開機」不是紅色，也可以直接開始監看。" />
+
+不必急著重新開機。之後重新開機時，開機後再檢查一次即可。
+
+下一步：[清除之後要做的事](/nezumitori/guide/after/)。
+</TabItem>
+</Tabs>
+
+## quarantine.zip 是什麼
+
+清除時，木馬檔案會被壓縮成報告資料夾裡的 `quarantine.zip`（資料夾位置顯示在左下角）。
+
+<Aside type="danger" title="不要打開 quarantine.zip">
+裡面是**真正的木馬**，以及木馬記錄下來的**鍵盤內容**（可能有你的密碼與聊天內容）。只交給資訊人員或資安人員；沒有人需要時，可以直接刪除。
+</Aside>

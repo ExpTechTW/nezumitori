@@ -1,0 +1,209 @@
+---
+title: Payload
+description: server_rs 最終 payload Server64.dll 的能力、字串與混淆、內嵌設定、cp.cfg 與 SERVER_RS_ENDPOINT 的確認程度，以及它如何透過被注入的工作排程器服務重生。
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+最終 payload `Server64.dll` 是一支用 Rust 撰寫、功能完整的遠控木馬，只存在記憶體中。實驗中它自己完成了 UAC 繞過、安裝、建立排程工作、注入工作排程器服務、竄改 Defender、查詢 C2 與鍵盤側錄；其餘大部分功能（遠端桌面、檔案、命令列、Telegram 竊取等）要等 C2 下指令，C2 無法連線，所以沒有發生。
+
+本頁的「靜態」指從匯入函式與解密後的字串確認存在的功能，「實驗」指在隔離實驗室觀察到的行為。
+
+## 基本資訊
+
+| 欄位 | 值 |
+|---|---|
+| 類型 | PE32+ DLL，x86-64，Rust，MSVC 連結器 |
+| TimeDateStamp | 2026-12-27 23:27:23 UTC |
+| EntryPoint／ImageBase | `0x93EA0`／`0x180000000` |
+| 匯出表內部名稱 | `Server64.dll`（沒有匯出函式） |
+| 匯入 DLL 數 | 25 |
+| imphash | `16c0470f59854ebb5413807bd55046ac`（在副本補回簽名後計算） |
+| SHA-256（解壓後原樣） | `e6d202882da592365fa7fcd3eb837034a739ccefc12026cd9f2250d4b1e6b6c7` |
+| 反鑑識 | `MZ` 與 `PE\0\0` 簽名被抹除，`e_lfanew` 保留為 `0x110` |
+
+節區與標頭細節見[樣本清單](/nezumitori/research/samples/)，載入方式見[載入器](/nezumitori/research/loader/)。
+
+## 能力
+
+| 能力 | 關鍵匯入函式或字串 | 實驗中 |
+|---|---|---|
+| 螢幕擷取、遠端桌面 | `GetDC`、`CreateCompatibleDC`、`CreateCompatibleBitmap`、`BitBlt`、`StretchBlt`、`GetDIBits`、`CreateDIBSection`、GDI+ `GdipCreateBitmapFromScan0`、`GetCursorInfo`、`DrawIconEx`；`\DriverStore\FileRepository`、`\nvEncodeAPI64.dll` | 未觀察 |
+| 遠端桌面編碼 | NVIDIA NVENC（搜尋驅動程式目錄裡的 `nvEncodeAPI64.dll`），另支援 Intel QSV、AMD AMF 與 x264，輸出 H.264 串流 | 未觀察 |
+| 遠端操控輸入 | `mouse_event`、`keybd_event`、`GetCursorPos`、`BlockInput`、`SetSystemCursor`、`CreateCursor`、`ShowCursor`、`OpenInputDesktop`、`SetThreadDesktop`、`ChangeDisplaySettingsExW`、`SystemParametersInfoW` | 未觀察 |
+| 讓視窗不出現在擷取中 | `SetWindowDisplayAffinity` | 未觀察 |
+| 鍵盤側錄 | `SetWindowsHookExW`、`CallNextHookEx`、`GetAsyncKeyState`、`GetKeyState`、`MapVirtualKeyW`、`GetForegroundWindow`、`GetWindowTextW` | **觀察到**，見[鍵盤側錄](/nezumitori/research/keylogger/) |
+| 剪貼簿 | `OpenClipboard`、`GetClipboardData`、`SetClipboardData`、`EmptyClipboard`、`SetClipboardViewer` | 未確認 |
+| 使用者活動監控 | `GetLastInputInfo`、`WTSRegisterSessionNotification`、`EnumWindows`、`IsWindowVisible`；字串「小时」「分」 | 未確認 |
+| 程序注入、修補 | `OpenProcess`、`VirtualAllocEx`、`WriteProcessMemory`、`ReadProcessMemory`、`VirtualProtectEx`、`CreateRemoteThread`、`ntdll!NtCreateThreadEx`、`GetThreadContext`、`SetThreadContext`、`ResumeThread`、`NtSuspendProcess`、`NtResumeProcess`、`FlushInstructionCache` | **觀察到**：CreateRemoteThread 注入工作排程器服務 |
+| 權杖操作 | `OpenProcessToken`、`DuplicateTokenEx`、`ImpersonateLoggedOnUser`、`SetTokenInformation`、`AdjustTokenPrivileges`、`LookupPrivilegeValueW`、`CreateProcessAsUserW`、`WTSQueryUserToken`、`CreateEnvironmentBlock`、`RevertToSelf` | 觀察到結果：外殼帶 SYSTEM 權杖卻在使用者工作階段 |
+| UAC 繞過 | `RpcStringBindingComposeW`、`RpcBindingFromStringBindingW`、`RpcBindingSetAuthInfoExW`、`NdrAsyncClientCall`、`RpcAsyncInitializeHandle`、`RpcAsyncCompleteCall`；`201ef99a-7fa0-444c-9399-19ba84f12a1a`、`ncalrpc` | **觀察到**，見[持久化與規避](/nezumitori/research/persistence/) |
+| 服務 | `OpenSCManagerW`、`CreateServiceW`、`ChangeServiceConfigW`、`StartServiceW`、`ControlService`、`DeleteService`、`LockServiceDatabase`、`QueryServiceConfig2W` | 沒有發生 |
+| 本機帳號 | `netapi32!NetUserAdd`、`NetUserSetInfo`、`NetLocalGroupAddMembers`、`NetUserEnum` | 沒有發生 |
+| 登錄 | `RegOpenKeyExW`、`RegSetValueExW`、`RegEnumKeyExW`、`RegEnumValueW`、`RegQueryValueExW` | — |
+| 削弱 Defender | WMI COM（`CoCreateInstance`、`CoInitializeSecurity`、`CoSetProxyBlanket`、`SafeArray*`、`Variant*`）；`ExclusionPath`、`windef apply failed: ` | **觀察到** |
+| WFP 網路篩選 | `fwpuclnt!FwpmEngineOpen0`、`FwpmGetAppIdFromFileName0`、`FwpmFilterAdd0`、`FwpmFilterEnum0`、`FwpmFilterDeleteById0`、`FwpmTransactionBegin0`、`FwpmTransactionCommit0`；`BlockAllTrafficSession`、`BlockAddr_*` | 沒有發生（引爆前後 600 條規則完全相同） |
+| 抹除痕跡 | `ClearEventLogW`、`OpenEventLogW`、`SetFileAttributesW` | 沒有清除事件記錄 |
+| 自我保護 | `ntdll!RtlSetProcessIsCritical`、`NtSetInformationProcess` | 實驗中多次結束外殼，系統都正常；推論外殼沒有被設為關鍵程序 |
+| 事件記錄讀取 | `wevtapi!EvtQuery`、`EvtNext`、`EvtRender`、`EvtFormatMessage`、`ReadEventLogA` | — |
+| 磁碟區陰影複製 | `VSSAPI!CreateVssBackupComponentsInternal`、`VssFreeSnapshotPropertiesInternal` | 目的未確認 |
+| 系統偵察 | `GetSystemInfo`、`GetNativeSystemInfo`、`GetSystemFirmwareTable`、`GlobalMemoryStatusEx`、`GetComputerNameW`、`GetUserNameW`、`RtlGetVersion`、`NtQuerySystemInformation`、`IsWow64Process` | — |
+| 網路偵察 | `GetAdaptersInfo`、`GetExtendedTcpTable`、`GetExtendedUdpTable`、`gethostname`、`WNetOpenEnumW`、`WNetEnumResourceW`、`WNetGetConnectionW` | — |
+| 程序、服務偵察 | `CreateToolhelp32Snapshot`、`Process32FirstW`／`NextW`、`Module32FirstW`、`EnumProcessModulesEx`、`GetModuleBaseNameW`、`QueryFullProcessImageNameW`、`EnumServicesStatusW` | — |
+| 工作階段、RDP 劫持 | `WTSEnumerateSessionsW`、`WTSQuerySessionInformationW`、`WTSConnectSessionW`、`WTSGetActiveConsoleSessionId`、`ProcessIdToSessionId`；`/c tscon `、` /dest:console` | 未觀察 |
+| 檔案管理 | `SHFileOperationW`、`SHGetKnownFolderPath`、`SHGetFileInfoW`、`PrivateExtractIconsW`、`GetDiskFreeSpaceExW`、`GetDriveTypeW`、`QueryDosDeviceW` | 未觀察 |
+| 執行指令 | `CreateProcessW`、`ShellExecuteW`、`ShellExecuteExW`；`\cmd.exe` | 沒有開出 `cmd.exe` 或 PowerShell |
+| 下載 | `WININET!InternetOpenW`、`InternetOpenUrlW`、`InternetReadFile` | 未觀察 |
+| C2 通訊 | `WS2_32`：`socket`、`WSASocketW`、`connect`、`bind`、`listen`、`accept`、`send`、`recv`、`GetAddrInfoW`、`gethostbyname` 等 | 觀察到 DNS 查詢，沒有 TCP 連線，見 [C2](/nezumitori/research/c2/) |
+| 密碼學 | `bcrypt`：`BCryptOpenAlgorithmProvider`、`BCryptGenerateSymmetricKey`、`BCryptEncrypt`／`Decrypt`、`BCryptSignHash`、`BCryptVerifySignature`、`BCryptImportKeyPair`、`BCryptGenRandom`；`crypt32` 憑證鏈驗證系列 | — |
+| 系統控制 | `ExitWindowsEx`、`SetThreadExecutionState` | 未觀察 |
+| OLE 物件 | `OleCreateStaticFromData`、`StgCreateDocfileOnILockBytes`、`CreateILockBytesOnHGlobal`、`OleSetContainedObject` | 推論用於遠端對話視窗嵌入圖片 |
+
+## 指令模組
+
+主分析報告的完整版指出 payload 有 19 個指令模組。模組清單與指令編碼本站暫不收錄（未確認）。實驗中 C2 無法連線，沒有任何模組被觸發。
+
+## 針對特定軟體的功能
+
+| 目標 | 內容 | 確認程度 |
+|---|---|---|
+| Telegram Desktop：工作階段 | 竊取 `tdata` 工作階段，產物為 `tdata_*.rar` | 靜態確認存在 |
+| Telegram Desktop：記憶體修補 | 在 `Telegram.exe` 記憶體中以帶萬用字元的位元組特徵搜尋 UI 繪製函式並修補，例如 `40534883EC30488BD9F20F104B??488D4C24??E8????????0F57C0…`、`48895C24105556574154415541564157488D6C24??…`；相關字串 `\Telegram.exe`、`ProxyIcon::paintEvent`、`Widget::paintEvent`、`ConnectionState`、`Window` | 功能確認存在。目的推論為隱藏代理伺服器或連線狀態圖示，讓受害者察覺不到 Telegram 流量被導向攻擊者的代理 |
+| 360、騰訊電腦管家 | 把 shellcode 注入 `ZhuDongFangYu.exe`／`QQPCRTP.exe`，藉此結束這兩套防毒 | 靜態確認（字串全部解密後）。實驗 VM 沒有安裝，未觸發 |
+| 分析工具 | 程序名稱清單：`procexp.exe`、`qmhunt.exe`、`procexp64.exe`、`x32dbg.exe`、`userassistview.exe`、`lastactivityview.exe`、`tcpview64.exe`、`x64dbg.exe`、`ProcessHacker.exe`、`autoruns.exe`、`tcpview.exe`、`handle.exe`、`ollydbg.exe`、`Procmon64.exe` | 清單確認存在。偵測到之後做什麼未確認；實驗刻意不執行這些工具 |
+
+Telegram 的修補需要對 `Telegram.exe` 呼叫 `WriteProcessMemory`。非 Telegram 程序寫入 `Telegram.exe` 的記憶體，是可用的行為特徵。
+
+## 字串與混淆
+
+| 對象 | 手法 | 細節 |
+|---|---|---|
+| 大部分敏感字串 | AES-128-ECB | 全部經 `0x180064BB9` 解密，共 697 個呼叫點；金鑰由每個字串各自的兩個 64-bit 種子相接而成；有 AES-NI 時用硬體指令。已全部解出：562 個不重複字串，其中 115 個為簡體中文 |
+| 內嵌設定、3 段注入 shellcode | ChaCha20 變形 | 金鑰流在 XOR 之前，先與 RVA `0x9C355` 的 64-byte 遮罩（`00 FF FF` 重複）做 AND |
+| AppInfo RPC 資料 | 兩個小型 XOR 解碼函式 | `0x18006D8D9` 解出 RPC 的 MIDL 型別格式字串，`0x18006D81B` 解出 RPC 介面 GUID |
+| TLS | 自製 TLS 1.3 | 含 `TLS 1.3, server CertificateVerify` 字串、簡體中文錯誤訊息，自製 ChaCha20 的常數 `expand 32-byte k` |
+
+<Aside type="note">
+解密金鑰、解密程式與解密後的完整設定，本站不公開。
+</Aside>
+
+## 內嵌設定
+
+設定區塊位於 `.data` RVA `0xA5040`，長度 `0xA94`（2,708）bytes，以上述的 ChaCha20 變形加密。
+
+| 欄位 | 值 | 確認程度 |
+|---|---|---|
+| C2 端點（4 組） | 4 組都是 `wss://laoshu168[.]shop:8443` | 靜態確認；實驗中查詢了這個網域 |
+| 安裝資料夾 | `C:\ProgramData\Microsoft OneDrive\setup` | 靜態確認；實驗中檔案複製到這裡 |
+| 名稱 | `Google  Chrome App Help Viewer`（兩個空格） | 靜態確認；實驗中用作排程工作名稱 |
+| 落地檔名 | 實驗中 exe、`Rainmeter.dll`、`Rainmeter.bin` 以原檔名複製 | 檔名是否來自設定未確認 |
+| 其他欄位 | — | 本站未收錄（未確認） |
+
+payload 同時有建立服務與建立排程工作兩條持久化路徑。設定裡的名稱在實驗中只用在排程工作上，沒有建立服務。
+
+## SERVER_RS_ENDPOINT
+
+| 項目 | 內容 |
+|---|---|
+| 是什麼 | payload 讀取的環境變數，可以覆寫內嵌的 C2 端點 |
+| 來源 | 靜態分析 |
+| 確認程度 | 變數名稱與覆寫用途：靜態確認。值的格式、讀取的時機（哪個程序的環境）：未確認。實驗中沒有設定這個變數，覆寫行為沒有經過動態驗證 |
+
+## cp.cfg
+
+| 項目 | 內容 |
+|---|---|
+| 字串 | `\cp.cfg`、`.bak` |
+| 參照位置 | `0x180068F2C`、`0x180069E63` |
+| 推測用途 | 存放執行狀態或本機設定；`cp.cfg.bak` 為推論的備份檔名 |
+| 格式 | 未確認 |
+| 實驗中 | 感染約 10 分鐘後收集證據時，安裝資料夾裡沒有 `cp.cfg`。寫入位置與時機未確認 |
+
+## 單一執行個體
+
+位於 `0x1800699AD` 的函式先動態組出互斥鎖名稱，再呼叫 `CreateMutexA`：
+
+- `GetLastError()` 為 `ERROR_ALREADY_EXISTS`（183）時，關閉 handle，`Sleep(100)` 後重試。
+- 累計 `0xB54`（2,900）毫秒仍存在就放棄，避免重複執行。
+
+互斥鎖名稱由執行期資料組成，靜態分析無法取得（未確認）。
+
+## 可讀字串
+
+Rust 的字串常值不以 NUL 結尾，在二進位中會連在一起。下表已依語意切開。
+
+| 字串 | 意義 | 確認程度 |
+|---|---|---|
+| `Schedule` `winlogon.exe` `spoolsv.exe` `explorer.exe` `vssvc.exe` `vds.exe` `C:\Windows` `WinSta0\Default` | 系統程序與服務名稱。推論為權杖竊取或注入目標，以及在互動桌面建立程序。實驗中確認注入的是 `Schedule` 服務 | 推論；`Schedule` 已由實驗確認 |
+| `201ef99a-7fa0-444c-9399-19ba84f12a1a` `ncalrpc` | AppInfo 服務的 RPC 介面（`RAiLaunchAdminProcess`），用於 UAC 繞過 | 確認 |
+| `windef apply failed: ` `ExclusionPath` | Defender 設定 | 確認 |
+| `\cp.cfg` `.bak` | 本機設定檔與備份 | 存在確認；格式未知 |
+| `TCP` `UDP` `WS` `WSS` | C2 傳輸協定選項，4 處參照集中於同一函式 | 確認 |
+| `All Users` `Default User` `Default` `Public` `C:\Users\` `\Desktop` `\temp\` | 列舉使用者設定檔、桌面與暫存目錄 | 確認 |
+| `\DriverStore\FileRepository` `\nvEncodeAPI64.dll` | 搜尋 NVIDIA 驅動程式目錄中的 NVENC 函式庫 | 確認 |
+| `\cmd.exe` `/c tscon ` ` /dest:console` | `tscon <ID> /dest:console`：把其他使用者的 RDP 工作階段接到主控台 | 確認 |
+| `小时` `分`（UTF-8，簡體中文） | 顯示「X 小时 Y 分」（閒置時間或上線時間） | 確認 |
+| `Server64.dll` | 匯出表內部名稱 | 確認 |
+
+## 實驗中實際執行的部分
+
+| 行為 | 實驗中 |
+|---|---|
+| UAC 繞過 | 發生 |
+| 複製檔案到安裝資料夾 | 發生 |
+| 建立排程工作並立刻執行 | 發生 |
+| 注入工作排程器服務 | 發生 |
+| 竄改 Defender | 發生 |
+| 查詢 C2 | 發生（只有 DNS，沒有連線） |
+| 鍵盤側錄 | 發生 |
+| 以完全控制權限反覆開啟 taskmgr | 發生（130 次，taskmgr 約 2 分鐘後結束） |
+| 新增帳號、服務、Run 鍵、WMI 訂閱 | 沒有 |
+| WFP 篩選規則、防火牆規則、稽核原則 | 沒有變更 |
+| 清除事件記錄、刪除檔案 | 沒有 |
+| 開出 PowerShell、`cmd.exe`、`sc`、`reg` | 沒有 |
+| Telegram 相關存取 | 沒有（VM 沒有安裝 Telegram） |
+
+實驗 VM 在感染後持續佔用 1.5～2.3 顆 CPU，原因未確認（可能是重試迴圈）。
+
+`GetSystemFirmwareTable` 常用於偵測虛擬機，但樣本在實驗 VM 中照常執行完上述行為。
+
+## 透過被注入的排程服務重生
+
+payload 常駐在工作排程器服務（`svchost.exe -k netsvcs -p -s Schedule`）的記憶體裡，對外只露出一個子程序外殼：
+
+| 特徵 | 外殼 | 正常的 svchost |
+|---|---|---|
+| 命令列 | `svchost.exe -k netsvcs`，沒有 `-s <服務名>` | 帶 `-s <服務名>` |
+| 父程序 | 工作排程器服務的 svchost | `services.exe` |
+| 權杖與工作階段 | SYSTEM，卻在使用者的工作階段（實驗中為 session 1） | 服務在 session 0 |
+| 承載的服務 | 沒有 | 有 |
+
+SYSTEM 權杖放在使用者桌面的工作階段，所以外殼能側錄鍵盤、擷取畫面。
+
+結束外殼之後：
+
+1. 被注入的工作排程器服務在 **1 秒內**再開出一個新的 `svchost.exe -k netsvcs`。
+2. 新外殼馬上查詢 C2，並繼續側錄鍵盤。實驗中每一次清除測試都一樣。
+3. 只結束程序清不乾淨。刪除檔案與排程工作後，**必須重新開機**才會換掉被注入的服務；重新開機後外殼沒有再出現。
+4. 清除工具不應結束工作排程器服務本身：那是 Windows 系統服務，影響範圍太大。
+
+<Aside type="caution">
+清除後到重新開機前，木馬仍在記憶體中執行：會記錄按鍵，網路沒斷時也可能連回 C2。清除前先斷網，清除後立刻重新開機，重新開機前不要輸入密碼。步驟見[清除](/nezumitori/research/remediation/)。
+</Aside>
+
+## 未確認
+
+| 項目 | 狀態 |
+|---|---|
+| C2 封包格式與指令編碼 | 未完成。TLS 內的 AEAD 封包結構需要進一步逆向或動態分析 |
+| 19 個指令模組的實際行為 | 未觀察（C2 無法連線） |
+| 互斥鎖名稱 | 執行期動態組成 |
+| `cp.cfg` 格式與寫入時機 | 未確認 |
+| `SERVER_RS_ENDPOINT` 的值格式 | 未確認 |
+| 剪貼簿內容是否寫進側錄檔 | 未確認 |
+| Telegram 修補的目的 | 推論，需要動態驗證 |
+| WFP 規則的實際封鎖對象 | 由操作者下指令決定 |
+| VSS 的用途 | 未確認 |
+| 持續佔用 CPU 的原因 | 未確認 |

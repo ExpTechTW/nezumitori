@@ -1,0 +1,210 @@
+---
+title: 動態分析
+description: 在完全隔離的 Windows 10 VM 執行 server_rs 樣本 10 分鐘（run1），逐筆記錄程序、檔案、排程工作、登錄、Defender 與網路行為。
+sidebar:
+  order: 10
+---
+
+import { Aside, Card, CardGrid } from '@astrojs/starlight/components';
+
+2026-12-29 在一台與網路完全隔離的實驗 VM 上執行一次樣本（下稱 run1），觀察 10 分鐘。結論：使用者雙擊後約 2 秒內，樣本就完成 DLL 側載、無提示的 UAC 繞過、複製檔案、建立 SYSTEM 開機排程工作、注入工作排程器服務、削弱 Defender。之後只剩一個 `svchost.exe -k netsvcs` 外殼常駐並記錄鍵盤。它只查詢過一次 C2 網域，因為沒有 DNS 伺服器而失敗，整段時間沒有任何 TCP 連線。
+
+以下時間都是 UTC+8（Sysmon 原始時間為 UTC）。PID 是實驗 VM 當次的值，只用來對照同一條程序鏈。
+
+<CardGrid>
+	<Card title="持久化" icon="list-format">
+		一個排程工作：`\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer`（Google 與 Chrome 之間有兩個空格），開機觸發、SYSTEM、隱藏。
+	</Card>
+	<Card title="常駐方式" icon="setting">
+		注入工作排程器服務的 svchost，由它開出沒有 `-s` 的 `svchost.exe -k netsvcs`。
+	</Card>
+	<Card title="Defender" icon="warning">
+		排除整個 `C:\ProgramData`、五個威脅預設動作改成 6（允許）、鎖住介面。Defender 沒有任何偵測。
+	</Card>
+	<Card title="網路" icon="random">
+		一次 DNS 查詢 `laoshu168[.]shop`（逾時）。沒有 TCP，封包裡也從未出現這個網域。
+	</Card>
+</CardGrid>
+
+## 實驗環境
+
+| 項目 | 內容 |
+|---|---|
+| 虛擬化 | Proxmox VE 上的一台 VM。網卡只接在一條隔離的虛擬 bridge：沒有實體網卡、hypervisor 在上面沒有位址，所有從這條 bridge 轉送出去或送往 hypervisor 的封包都被丟棄。隔離設計見[方法與限制](/nezumitori/research/methodology/) |
+| 作業系統 | Windows 10 Pro 22H2（build 19045.3803），英文介面 |
+| 帳號 | 實驗帳號屬於 Administrators 群組，UAC 維持預設，自動登入。VM 裡從未輸入任何真實帳號密碼 |
+| 防毒 | Microsoft Defender 預設開啟。平台 4.18.1909.6、病毒碼 1.303.25.0（2019-09-24，安裝媒體內建，離線無法更新）；竄改防護關閉（`IsTamperProtected: False`） |
+| 網路 | 沒有 DHCP、閘道與 DNS 伺服器，VM 只有 APIPA 自動位址。也沒有模擬網際網路的服務，C2 刻意連不上 |
+| 樣本送入 | 原始 IMG 改名成 ISO，以虛擬光碟掛給 VM（VM 內是 `E:`），不經網路 |
+| 執行方式 | 從「執行」對話框輸入 `e:\prj01s002006proc.exe`：一般權限（Medium）、父程序是 explorer，等同使用者在檔案總管雙擊 |
+| 時長 | 觀察 10 分鐘（23:45～23:55），接著擷取記憶體映像、執行收集腳本 |
+
+<Aside type="caution" title="病毒碼很舊">
+Defender 的病毒碼是 2019 年的版本。這次 Defender 沒有偵測到任何東西（`Get-MpThreatDetection` 為 0），不能用來推論目前的 Defender 擋不擋得住這隻木馬。竄改防護能不能擋下設定變更，也沒有驗證。
+</Aside>
+
+## 觀察與收集工具
+
+刻意**沒有**開 Process Monitor 或其他分析工具：靜態分析看到樣本內含一份分析工具的程序名稱清單（例如 `procexp.exe`、`Procmon64.exe`、`x64dbg.exe`），開著可能改變它的行為。觀察全靠事前裝好的記錄機制，以及 hypervisor 端的封包與記憶體。
+
+| 來源 | 設定 |
+|---|---|
+| Sysmon 15.31 | 設定 schema 4.91。事件 1、2、3、5、6、8、9、11、15、17、18、19～21、22、24、25、29 全部記錄。事件 7（ImageLoad）只排除 Windows、Program Files 等位置裡由 Microsoft 有效簽章的 DLL，所以側載的未簽章 `Rainmeter.dll` 一定記得到。事件 10（ProcessAccess）只記目標為 lsass、呼叫堆疊含 `UNKNOWN`，或來源在 `C:\Users`、`C:\ProgramData`、`C:\Windows\Temp`、光碟機代號的存取。事件 12～14（登錄）記持久化、UAC 繞過、COM 劫持、Defender、防火牆、LSA 等鍵，以及可疑位置的程式所做的任何登錄變更。事件 23 保存可疑位置程式刪除的檔案。封鎖類的 27、28 不啟用，避免 Sysmon 改變樣本行為。雜湊記 MD5、SHA256、IMPHASH |
+| 稽核原則 | 以 GUID 設定 19 個子類別，包括：程序建立／終止（4688 含命令列）、其他物件存取（排程工作 4698～4702）、Filtering Platform 連線失敗（5157）與原則變更、MPSSVC 規則變更、DPAPI、稽核原則變更、帳號與群組管理、登入、特殊登入、權杖權限調整、系統完整性與安全系統延伸 |
+| PowerShell 記錄 | Script Block、Module（`*`）、Transcription |
+| 事件記錄容量 | Sysmon、Security 各 1 GB；PowerShell/Operational 512 MB；Windows PowerShell、TaskScheduler、Defender、System、Application 各 256 MB；WMI-Activity 128 MB。並啟用 TaskScheduler/Operational |
+| 基準資料 | 引爆前存一份：autoruns、程序、服務、排程工作、驅動程式、netstat、WMI 訂閱、Defender 狀態與設定、WFP 篩選規則、防火牆規則、Run／RunOnce／Winlogon／Defender 政策等登錄匯出、環境變數、`C:\ProgramData`、`C:\Users`、`C:\Windows\Temp` 的檔案清單、hosts 雜湊、稽核原則、Sysmon 設定 |
+| 封包 | 在 hypervisor 端對 VM 的虛擬網卡錄封包。封包檔複製到另一台分析機才解析，不在 hypervisor 上解析 |
+| 記憶體 | 觀察結束後由 hypervisor 擷取完整記憶體映像（8 GB），壓縮保存 |
+
+收集腳本在 VM 內用和基準資料相同的格式再蒐集一次，加上 11 個事件記錄（各存 `.evtx` 與每行一筆的事件 XML）、Defender 偵測紀錄、新增或修改的檔案，以及新增的服務、排程工作、autoruns 項目。結果打包後直接寫進一顆空白的匯出磁碟，VM 關機後由 hypervisor 讀出。全程不經網路，也不讓 VM 掛載任何 hypervisor 上的檔案系統。
+
+<Aside type="note" title="判讀實驗室事件時要注意">
+收集腳本為了複製惡意檔案，會把自己的輸出資料夾加進 Defender 排除。這一步刻意放在匯出事件記錄**之後**，所以這筆 Defender 變更不在證據裡。之後的工具測試是從感染快照還原後執行，那時 Defender 設定裡會看到這筆實驗室自己的排除，它不是木馬加的。
+</Aside>
+
+## 程序樹
+
+```text
+explorer.exe (4828)
+└─ E:\prj01s002006proc.exe (6332, Medium)            誘餌，側載 E:\Rainmeter.dll
+   ├─ C:\windows\system32\winver.exe (6460)           1 毫秒後就結束
+   ├─ taskmgr.exe (6536, High，沒有視窗)              經 AppInfo 啟動，2 分鐘後被木馬結束
+   └─ E:\prj01s002006proc.exe (6544, High)            記錄上的父程序是 taskmgr 6536（偽造父程序）
+                                                      複製檔案、建立排程工作後結束
+
+AppInfo 服務 (6424)
+└─ consent.exe (6468)                                 畫面上沒有出現 UAC 提示
+
+svchost.exe -k netsvcs -p -s Schedule (1204)          工作排程器服務
+├─ C:\ProgramData\Microsoft OneDrive\setup\PRJ01S002006proc.exe (6584, SYSTEM, session 0)
+│     CreateRemoteThread → 1204 後結束
+└─ svchost.exe -k netsvcs (6700, SYSTEM, session 1)   木馬外殼，常駐、記錄鍵盤
+```
+
+收集證據時（23:57～00:03），整條鏈只剩 6700 還在執行；6332、6544、6584 都已結束。
+
+## 行為時間軸
+
+資料來自 Sysmon、Security、TaskScheduler、Defender、WMI-Activity 記錄。「記錄」欄標的是該筆行為對應的事件類型與 ID。
+
+| 時間 | PID | 行為 | 記錄 |
+|---|---|---|---|
+| 23:45:10.072 | 6332 | `E:\prj01s002006proc.exe` 啟動，Medium，父程序 explorer 4828 | Sysmon 1 |
+| 23:45:10.293～.346 | 6332 | 載入自己（簽章有效，簽署者 SignPath Foundation）與同目錄**未簽章**的 `E:\Rainmeter.dll`：DLL 側載 | Sysmon 7 |
+| 23:45:10.604 | 6460 | 開出 `C:\windows\system32\winver.exe`，**1 毫秒後就結束** | Sysmon 1、5 |
+| 23:45:10.657 | 6468 | AppInfo 服務（6424）啟動 `consent.exe`。畫面上沒有 UAC 提示 | Sysmon 1；Security 4611 ×2（ConsentUI） |
+| 23:45:11.016 | 6536 | 6332 開出 `taskmgr.exe`，權限 **High**（自動提權程式），沒有視窗 | Sysmon 1 |
+| 23:45:11.028 | 6332 | Medium 權限的 6332 取得 High 權限 taskmgr 的控制代碼，`GrantedAccess 0x12367b` | Sysmon 10 |
+| 23:45:11.042 | 6544 | 以 **taskmgr 為父程序**開出 `E:\prj01s002006proc.exe`，權限 High | Sysmon 1；Security 4688 |
+| 23:45:11.044 | 6332 | 結束 | Sysmon 5 |
+| 23:45:11.106～.137 | 6544 | 把 exe、`Rainmeter.dll`、`Rainmeter.bin` 複製到 `C:\ProgramData\Microsoft OneDrive\setup\`，保留原始修改時間 2026-12-16 20:58:17 | Sysmon 11 |
+| 23:45:11.254 | 6544 | 建立排程工作 `\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer`，並立刻執行 | Security 4698（ClientProcessId 6544）；TaskScheduler 106 |
+| 23:45:11.279 | 6584 | 工作排程器服務（svchost 1204）以 **SYSTEM** 在 session 0 執行 `C:\ProgramData\Microsoft OneDrive\setup\PRJ01S002006proc.exe` | Sysmon 1；Security 4688；TaskScheduler 129、200 |
+| 23:45:11.294 | 6544 | 結束 | Sysmon 5 |
+| 23:45:11.357～.373 | 6584 | 開啟 svchost 1204（存取權 `0x100`，接著 `0x1f3`），以 **CreateRemoteThread 注入**，起始位址 `0x000002779FC00000`（動態配置的記憶體，不屬於任何模組） | Sysmon 10、8 |
+| 23:45:11.593 | 1204 | 被注入的服務查詢 WMI `ROOT\Microsoft\Windows\Defender : SELECT * FROM MSFT_MpPreference` | WMI-Activity 5858 |
+| 23:45:11.638 | 6584 | 結束 | Sysmon 5 |
+| 23:45:11.653 | 6700 | 1204 開出 `svchost.exe -k netsvcs`（**沒有 `-s <服務名>`**），SYSTEM 權杖，但放在使用者的 **session 1** | Sysmon 1 |
+| 23:45:11.754 | 6700 | DNS 查詢 `laoshu168[.]shop`，結果 1460（逾時；VM 沒有 DNS 伺服器） | Sysmon 22 |
+| 23:45:12.140～.142 | — | Defender 設定被改，寫入登錄的是 MsMpEng（來源是上面的 WMI 呼叫），見下方 Defender 一節 | Defender 5007 ×7 |
+| 23:45:12.735～23:47:24.027 | 6700 | 以 `0x1f3fff`（完全控制）開啟 taskmgr 6536 共 130 次，呼叫堆疊為 `UNKNOWN`（記憶體中的程式碼）。taskmgr 於 23:47:24.496 結束 | Sysmon 10、5 |
+| 23:55:01.684 | 6700 | 研究者在「執行」對話框打字時，建立 `C:\ProgramData\Microsoft OneDrive\setup\PRJ01S002006proc.hlp`（鍵盤側錄檔），同時以 `0x1000` 查詢 explorer 的程序資訊（取得前景視窗所屬程式） | Sysmon 11、10 |
+
+## 檔案
+
+收集時 `C:\ProgramData\Microsoft OneDrive\setup\` 裡的檔案：
+
+| 檔案 | 大小（bytes） | SHA-256 | 說明 |
+|---|---|---|---|
+| `PRJ01S002006proc.exe` | 476,464 | `2f05f62e970cc03a5efb97baa7fe235724c741a1a2b692f5e0a3c09e206a82ad` | 與光碟上的原檔相同。合法的 Rainmeter `SkinInstaller.exe` 改名 |
+| `Rainmeter.dll` | 1,067,008 | `f2ceb31cd555bf87b4cf6548ab9891fdc1561d3c18a5f3ec52e519cea83c727c` | 與原檔相同 |
+| `Rainmeter.bin` | 561,866 | `2627639e2b3df1fefb034f52038c9fcdcb200a1f3c1e8231027254c39020f8a1` | 與原檔相同 |
+| `PRJ01S002006proc.hlp` | 630（收集時） | 不列出 | 鍵盤側錄檔，內容隨按鍵變動，雜湊不能當 IOC。之後的測試裡長到 1,232、2,588 bytes |
+| `refcount.ini` | 25 | — | **OneDrive 的正常檔案**（內容 `[installer] refcount=1`），Windows 安裝時就有，基準資料裡也有 |
+
+另外兩點：
+
+- 從光碟複製過來的 exe、dll、bin 帶著**唯讀屬性**；側錄檔是木馬自己建立的，沒有唯讀。這會影響清除（見[清除做了什麼](/nezumitori/research/remediation/)）。
+- 沒有刪除任何檔案：Sysmon 保存被刪檔案的資料夾是空的。
+
+## 排程工作
+
+只有一個，藏在 Windows 內建工作的資料夾裡。
+
+| 欄位 | 值 |
+|---|---|
+| 路徑 | `\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer`（Google 與 Chrome 之間有兩個空格） |
+| 工作檔 | `C:\Windows\System32\Tasks\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer` |
+| 觸發 | `BootTrigger`（開機） |
+| 執行身分 | `S-1-5-18`（SYSTEM），`HighestAvailable` |
+| 其他設定 | `Hidden=true`、`MultipleInstancesPolicy=IgnoreNew`、執行上限 72 小時、作者欄位寫 `SYSTEM` |
+| 動作 | 執行 `C:\ProgramData\Microsoft OneDrive\setup\PRJ01S002006proc.exe` |
+| 建立者 | 提權後的誘餌 exe（PID 6544），建立後立刻執行一次 |
+
+和引爆前的基準比對，沒有新增 Run 鍵、服務、WMI 訂閱或帳號。服務清單多出 19 個，都是 Windows 每次登入會換後綴的每使用者服務（例如 `CDPUserSvc_4ae7d`），屬於雜訊。
+
+## Defender
+
+被注入的工作排程器服務透過 WMI `MSFT_MpPreference` 改設定，Defender 本身沒有任何偵測。
+
+| 設定 | 引爆前 | 引爆後 | 影響 |
+|---|---|---|---|
+| `ExclusionPath` | （空） | `C:\ProgramData` | 整個 ProgramData（含木馬資料夾）不再掃描 |
+| `Low`／`Moderate`／`High`／`Severe`／`UnknownThreatDefaultAction` | 0（未設定） | **6（Allow）** | 就算偵測到威脅也一律放行 |
+| `UILockdown` | False | **True** | 使用者看不到 Defender 介面 |
+
+Defender 對每一項各記一筆事件 5007，共 7 筆，New Value 的形式是：
+
+```text
+HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\ProgramData = 0x0
+HKLM\SOFTWARE\Microsoft\Windows Defender\Threats\ThreatSeverityDefaultAction\<n> = 0x6   （每個嚴重度一筆）
+HKLM\SOFTWARE\Microsoft\Windows Defender\UX Configuration\UILockdown = 0x1
+```
+
+同一時間還寫入了 `DisableRealtimeMonitoring`、`DisableBehaviorMonitoring`、`DisableIOAVProtection`、`DisableScriptScanning`、`SpyNetReporting`、`SubmitSamplesConsent`，但值和原本一樣，即時防護仍是開的。
+
+## 網路
+
+| 觀察點 | 結果 |
+|---|---|
+| Sysmon 22 | 只有 23:45:11.754 一筆 `laoshu168[.]shop` 查詢（結果 1460，逾時）。之後 10 分鐘沒有再查詢 |
+| Sysmon 3、`netstat`、`Get-NetTCPConnection` | 沒有任何 TCP 連線 |
+| hypervisor 端封包 | 共 102 個，全部是 Windows 開機與閒置時的區網廣播／多播：DHCP、DHCPv6、NetBIOS 名稱服務、mDNS、LLMNR、SSDP、IGMP、MLD、ARP。**沒有任何 TCP，也沒有送往 DNS 伺服器的封包**，`laoshu168` 這串字從未出現 |
+| 隔離 bridge 的轉送計數 | 整個過程維持 0 |
+| CPU | VM 持續佔用 1.5～2.3 顆 CPU，原因未確認（可能是重試迴圈），要靠記憶體分析確認 |
+
+之後的工具測試補上一個觀察：結束 `svchost.exe -k netsvcs` 外殼後，被注入的服務在 1 秒內開出新的外殼，新外殼馬上再查詢一次 C2 網域（t2、t2b、t5 三次都一樣，見[方法與限制](/nezumitori/research/methodology/)）。
+
+## 解讀
+
+1. **DLL 側載**：簽章有效的 Rainmeter `SkinInstaller.exe`（改名為 `PRJ01S002006proc.exe`）載入同目錄未簽章的 `Rainmeter.dll`。Defender 與使用者看到的是「有簽章的程式」。和靜態分析一致，見[載入器](/nezumitori/research/loader/)。
+2. **UAC 繞過，研判為 debug object 手法**：先開一個帶 debug 旗標的 `winver.exe` 取得 debug object 後立刻結束，再透過 AppInfo 啟動自動提權的 `taskmgr.exe`，從 debug 事件拿到它的完整控制代碼（Medium 程序正常拿不到 High 程序的控制代碼），最後指定 taskmgr 為父程序開出 High 權限的自己。行為與公開的 UACMe 第 59 號手法一致，也和靜態分析看到的 AppInfo RPC 介面（`201ef99a-7fa0-444c-9399-19ba84f12a1a`、`RAiLaunchAdminProcess`）吻合。整個過程沒有 UAC 提示（當下擷圖確認）。
+3. **安裝位置刻意混入正常資料夾**：`C:\ProgramData\Microsoft OneDrive\setup\` 是 OneDrive 本來就會建立的資料夾，`refcount.ini` 是正常檔案。清除時只能刪樣本的檔案，不能整個資料夾刪掉。
+4. **持久化只有一個排程工作**，名稱中間是兩個空格，詳見[持久化](/nezumitori/research/persistence/)。
+5. **注入排程服務、改用 svchost 外殼常駐**：父程序是真的 svchost，看起來正常，但有兩個破綻：正常的 svchost 父程序是 `services.exe`，命令列會帶 `-s <服務名>`。這個外殼拿 SYSTEM 權杖卻放在使用者桌面的 session 1，所以能側錄鍵盤、擷取畫面。
+6. **削弱 Defender**：見上方 Defender 一節。
+7. **鍵盤側錄**：側錄檔放在 exe 旁邊，檔名是 `<exe 主檔名>.hlp`，UTF-16LE 文字逐位元組 XOR `0x62`（開頭 BOM `FF FE` 不加密）。每段記錄前景程式、使用者、視窗標題、時間與按鍵。run1 記到的是研究者在收集階段打的指令；樣本路徑是在木馬啟動前打的，所以沒記到。格式細節見[鍵盤側錄](/nezumitori/research/keylogger/)。
+8. **C2**：只查詢一次 `laoshu168[.]shop`。靜態分析的內嵌設定是 `wss://laoshu168[.]shop:8443`，實驗室沒有 C2 可連，所以看不到後續通訊，見[C2 通訊](/nezumitori/research/c2/)。
+
+## 沒有觀察到的行為
+
+| 行為 | run1 結果 | 說明 |
+|---|---|---|
+| TCP 連線 | 沒有 | C2 名稱解析失敗，連線不會發生 |
+| C2 下發的指令或模組 | 沒有 | 隔離環境沒有 C2。靜態分析看到的其他功能（遠端模組、清除事件記錄、WFP 封鎖防毒軟體等）多半要 C2 下指令才會執行 |
+| WFP 篩選規則變更 | 沒有 | 引爆前後都是 600 條，名稱與動作完全相同。靜態分析指出部分封鎖只在有 360 或騰訊電腦管家時觸發 |
+| 防火牆規則、稽核原則變更 | 沒有 | 與基準比對 |
+| 新增帳號、加入群組 | 沒有 | 靜態有 `NetUserAdd` 等能力 |
+| 新增服務 | 沒有 | 靜態分析認為工作名稱也可能用於服務；實際只看到排程工作 |
+| Run 鍵、WMI 訂閱 | 沒有 | 與基準比對 |
+| 刪除檔案 | 沒有 | Sysmon 保存刪除檔案的資料夾是空的 |
+| 清除事件記錄 | 沒有 | 引爆後的記錄完整，排查工具讀得到全部歷史事件 |
+| PowerShell、cmd、`sc`、`reg` 等子程序 | 沒有 | — |
+| Telegram 相關存取 | 沒有 | VM 沒裝 Telegram，無法驗證靜態分析看到的 Telegram 竊取與記憶體修補 |
+| Defender 偵測 | 沒有 | 病毒碼是 2019 年的版本，不能據此判斷 |
+| 記憶體內容 | 未分析 | 記憶體映像已保存，最終木馬本體的記憶體狀態、CPU 佔用的原因都還未確認 |
+
+<Aside type="tip" title="接下來看哪裡">
+這些行為整理成可搜尋的指標見[入侵指標](/nezumitori/research/iocs/)，對照 ATT&CK 見[ATT&CK 對照](/nezumitori/research/attack/)，偵測規則與查詢見[偵測與獵捕](/nezumitori/research/detection/)。
+</Aside>

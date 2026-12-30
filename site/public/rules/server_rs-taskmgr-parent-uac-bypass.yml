@@ -1,0 +1,30 @@
+title: 工作管理員開出 Windows 資料夾以外的程式（server_rs UAC 繞過）
+id: 33baac89-e41d-4d22-83b3-36aab192c918
+status: experimental
+description: |
+  實驗室裡 server_rs 先開出立刻結束的 winver.exe，再經 AppInfo 啟動自動提權的 taskmgr.exe（沒有視窗），
+  最後以 taskmgr 為父程序開出 High 權限的自己（偽造父程序）。整個過程沒有 UAC 提示。
+  本規則找父程序是 Taskmgr.exe、映像不在 C:\Windows\ 的程序。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.privilege-escalation
+  - attack.defense-evasion
+  - attack.t1548.002
+  - attack.t1134.004
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    ParentImage|endswith: '\Taskmgr.exe'
+  filter_main_windows:
+    Image|startswith: 'C:\Windows\'
+  condition: selection and not filter_main_windows
+falsepositives:
+  - 使用者在工作管理員用「執行新工作」啟動 Windows 資料夾以外的程式
+level: medium

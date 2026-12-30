@@ -1,0 +1,49 @@
+type,value,description,stability,source,first_seen
+sha256,157a07ec8b155cc9dae988481fe2f3238ce28fd1d3f4963726dd0a0cf22345c1,"釣魚附件 ZIP「2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip」，797,929 bytes。只代表收到附件，不代表已執行",variable,lab;static,2026-12-29
+sha256,d1dee895423384424033d1a5f7055747cc6c57c26d675acd7d4d3d22ca422aab,"ZIP 內的 IMG（ISO 9660）光碟映像，3,276,800 bytes；內含誘餌 exe 與設為隱藏的 Rainmeter.dll、Rainmeter.bin",variable,lab;static,2026-12-29
+sha256,2f05f62e970cc03a5efb97baa7fe235724c741a1a2b692f5e0a3c09e206a82ad,"誘餌 exe，476,464 bytes：未經修改、SignPath Foundation 簽章的合法 Rainmeter SkinInstaller.exe，改名為 PRJ01S002006proc.exe、P1MUS013027raw.exe。正常安裝的 Rainmeter 也有同一個檔案，不可單獨封鎖，要搭配位置判斷",stable,lab;static;real-case,2026-12-29
+sha256,f2ceb31cd555bf87b4cf6548ab9891fdc1561d3c18a5f3ec52e519cea83c727c,"惡意 Rainmeter.dll（未簽章的 Rust 側載載入器），1,067,008 bytes",stable,lab;static;real-case,2026-12-29
+sha256,2627639e2b3df1fefb034f52038c9fcdcb200a1f3c1e8231027254c39020f8a1,"Rainmeter.bin（x64 shellcode 載入器加壓縮的木馬本體），561,866 bytes。C2 設定內嵌在它解出的 payload 裡，換了 C2 的批次雜湊應會不同（推論）",variable,lab;static,2026-12-29
+sha256,e6d202882da592365fa7fcd3eb837034a739ccefc12026cd9f2250d4b1e6b6c7,"Server64.dll（最終木馬，只存在記憶體），696,320 bytes。這是靜態解壓得到的原始位元組（MZ/PE 簽名維持抹除）；記憶體中重定位後的雜湊不同，只供比對靜態解壓結果",variable,static,2026-12-29
+imphash,d8a56ae164fdd785efc04449f0e32597,惡意 Rainmeter.dll 的 imphash,stable,static,2026-12-29
+imphash,16c0470f59854ebb5413807bd55046ac,Server64.dll 的 imphash（補回 PE 簽名後計算）,variable,static,2026-12-29
+pe_export_name,rustdll.dll,惡意 Rainmeter.dll 匯出表的內部名稱；另有 run（序號 8）、NvSmartMaxNotifyAppHWND、vkEnumerateInstanceVersion、CreateMpayWebviewSupport 等冒用其他軟體的匯出,stable,static,2026-12-29
+directory,C:\ProgramData\Microsoft OneDrive\setup\,木馬安裝資料夾。OneDrive 本來就會建立，正常只有 refcount.ini（OneDrive 自己的檔案）；出現 .exe、.dll、.bin、.hlp 即可疑。清除時不要整個資料夾刪掉,stable,lab;static;real-case;public-alert,2026-12-29
+file_path,C:\ProgramData\Microsoft OneDrive\setup\Rainmeter.dll,側載的惡意 DLL，從光碟複製過來，帶唯讀屬性,stable,lab;real-case,2026-12-29
+file_path,C:\ProgramData\Microsoft OneDrive\setup\Rainmeter.bin,加密的木馬本體，從光碟複製過來，帶唯讀屬性,stable,lab,2026-12-29
+file_path,C:\ProgramData\Microsoft OneDrive\setup\PRJ01S002006proc.exe,實驗室樣本誘餌 exe 的複本，排程工作執行的就是它,variable,lab,2026-12-29
+file_path,C:\ProgramData\Microsoft OneDrive\setup\*.hlp,鍵盤側錄檔，檔名為 <誘餌 exe 主檔名>.hlp（實驗室為 PRJ01S002006proc.hlp）。UTF-16LE 文字逐位元組 XOR 0x62，開頭 FF FE 不加密。內容隨按鍵變動，雜湊不能當 IOC；可能含密碼，請當機密處理,stable,lab,2026-12-29
+file_name,PRJ01S002006proc.exe,實驗室樣本的誘餌 exe 檔名（IMG 裡唯一可見的檔案）,variable,lab;static,2026-12-29
+file_name,P1MUS013027raw.exe,實際感染電腦上的誘餌 exe 檔名，雜湊與實驗室樣本相同,variable,real-case,2026-12-30
+scheduled_task_name,Google  Chrome App Help Viewer,排程工作名稱，Google 與 Chrome 之間有兩個空格。資料夾會變，比對時不要限定資料夾,stable,lab;static;real-case;public-alert,2026-12-29
+scheduled_task_path,\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer,實驗室樣本的工作完整路徑,variable,lab,2026-12-29
+scheduled_task_path,\Microsoft\Windows\USB\Google  Chrome App Help Viewer,實際感染電腦的工作完整路徑,variable,real-case,2026-12-30
+file_path,C:\Windows\System32\Tasks\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer,實驗室樣本的工作定義檔,variable,lab,2026-12-29
+scheduled_task_config,BootTrigger; UserId S-1-5-18; RunLevel HighestAvailable; Hidden true; MultipleInstancesPolicy IgnoreNew; 執行上限 72 小時; Author SYSTEM,實驗室樣本的工作設定：開機觸發、以 SYSTEM 最高權限執行、隱藏；建立後立刻執行一次,variable,lab,2026-12-29
+defender_setting,ExclusionPath = C:\ProgramData,Defender 排除整個 C:\ProgramData（含安裝資料夾）。只有剛好等於 C:\ProgramData 才是木馬的做法；子資料夾的排除可能是正常軟體加的,stable,lab,2026-12-29
+defender_setting,"LowThreatDefaultAction, ModerateThreatDefaultAction, HighThreatDefaultAction, SevereThreatDefaultAction, UnknownThreatDefaultAction = 6",五個威脅預設動作都改成 6（Allow）；引爆前是 0（未設定）,stable,lab,2026-12-29
+defender_setting,UILockdown = True,鎖住 Defender 介面；引爆前是 False,stable,lab,2026-12-29
+registry_value,HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\ProgramData = 0x0,事件 5007 的 New Value：值名稱 C:\ProgramData，資料 0,stable,lab,2026-12-29
+registry_value,HKLM\SOFTWARE\Microsoft\Windows Defender\Threats\ThreatSeverityDefaultAction\<n> = 0x6,事件 5007 的 New Value，每個嚴重度各一筆（<n> 為嚴重度代號）,stable,lab,2026-12-29
+registry_value,HKLM\SOFTWARE\Microsoft\Windows Defender\UX Configuration\UILockdown = 0x1,事件 5007 的 New Value,stable,lab,2026-12-29
+process,svchost.exe -k netsvcs,木馬外殼：命令列沒有 -s <服務名>，父程序是被注入的工作排程器服務 svchost.exe -k netsvcs -p -s Schedule（不是 services.exe），帶 SYSTEM 權杖卻在使用者 session。被結束後 1 秒內重生,stable,lab,2026-12-29
+process_chain,<非系統程式> -> winver.exe（立即結束） -> taskmgr.exe（High，經 AppInfo 啟動） -> 以 taskmgr 為父程序的同一支程式（High）,UAC 繞過，研判為 debug object 手法（與 UACMe 第 59 號一致），過程沒有 UAC 提示,variable,lab;static,2026-12-29
+image_load,Rainmeter.dll（Rainmeter 安裝目錄以外、未簽章）,簽章有效的 Rainmeter 程式載入同目錄未簽章的 Rainmeter.dll：DLL 側載,stable,lab;static,2026-12-29
+remote_thread,C:\ProgramData\Microsoft OneDrive\setup\*.exe -> svchost.exe（Schedule 服務）,CreateRemoteThread 注入工作排程器服務，起始位址在動態配置的記憶體、不屬於任何模組,stable,lab,2026-12-29
+wmi_query,ROOT\Microsoft\Windows\Defender : SELECT * FROM MSFT_MpPreference,被注入的工作排程器服務查詢 Defender 設定，接著 Defender 設定被改,variable,lab,2026-12-29
+domain,laoshu168.shop,C2 網域：實驗室樣本內嵌設定的 4 組端點都是它；實驗室 Sysmon 事件 22 看到木馬外殼查詢。也請比對子網域,variable,lab;static,2026-12-29
+domain,pakihjaknmcbag.cn,C2 網域：同一批木馬的公開釣魚警示（稅務審查通告）。也請比對子網域,variable,public-alert,2026-12-30
+url,wss://laoshu168.shop:8443/,C2 端點：WebSocket over 自製 TLS 1.3；握手不送 User-Agent，路徑 /,variable,static,2026-12-29
+url,pakihjaknmcbag.cn:8443,公開警示寫的 C2 端點,variable,public-alert,2026-12-30
+port,8443/tcp,C2 埠，兩批 C2 都是 8443。實驗室完全隔離、C2 無法連線，沒有實際看到 TCP 連線,stable,static;public-alert,2026-12-29
+environment_variable,SERVER_RS_ENDPOINT,可覆寫 C2 端點的環境變數（靜態分析）,variable,static,2026-12-29
+lure_filename,2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip,實驗室樣本的釣魚附件,variable,lab;static,2026-12-29
+lure_filename,2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.img,ZIP 內的光碟映像,variable,lab;static,2026-12-29
+lure_keyword,2026年第二期違規違紀人員,實際感染電腦的釣魚附件主題（完整檔名未確認）,variable,real-case,2026-12-30
+lure_keyword,稅務審查通告,公開釣魚警示的附件主題（完整檔名與副檔名未確認）,variable,public-alert,2026-12-30
+event,Security 4698,建立排程工作，TaskName 結尾為 \Google  Chrome App Help Viewer；實驗室的 ClientProcessId 是提權後的誘餌 exe。需要稽核「其他物件存取事件」,stable,lab,2026-12-29
+event,"Microsoft-Windows-TaskScheduler/Operational 106, 129, 200",同一個工作的註冊、啟動程序、執行動作（清除時另有 141 刪除）,stable,lab,2026-12-29
+event,Microsoft-Windows-Windows Defender/Operational 5007,同一秒內多筆設定變更：排除 C:\ProgramData、ThreatSeverityDefaultAction = 0x6、UILockdown = 0x1（實驗室共 7 筆）,stable,lab,2026-12-29
+event,Microsoft-Windows-Sysmon/Operational 8,CreateRemoteThread：來源是安裝資料夾的 exe，目標是工作排程器服務的 svchost,stable,lab,2026-12-29
+event,Microsoft-Windows-Sysmon/Operational 22,木馬外殼查詢 C2 網域；實驗室結果 1460（逾時，因為沒有 DNS 伺服器）,variable,lab,2026-12-29
+event,Microsoft-Windows-WMI-Activity/Operational 5858,ClientProcessId 為工作排程器服務、查詢 MSFT_MpPreference,variable,lab,2026-12-29

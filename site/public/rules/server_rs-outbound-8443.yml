@@ -1,0 +1,32 @@
+title: svchost.exe 或 server_rs 安裝資料夾的程式連出 TCP 8443
+id: 8fd0f00b-b31d-4f6d-b538-eaf7079d34f2
+status: experimental
+description: |
+  server_rs 的 C2 是 wss://<網域>:8443（靜態分析的內嵌設定與公開警示）。木馬注入工作排程器服務後，
+  由 svchost.exe -k netsvcs 外殼連線。實驗室完全隔離，C2 無法連線，沒有實際看到 TCP 連線；
+  本規則依靜態設定與外殼行為推得。命中後請比對 svchost 的命令列：木馬外殼沒有 -s <服務名>，父程序是另一個 svchost。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.command-and-control
+  - attack.t1071.001
+  - attack.t1573
+logsource:
+  category: network_connection
+  product: windows
+detection:
+  selection_port:
+    Initiated: 'true'
+    DestinationPort: 8443
+  selection_svchost:
+    Image|endswith: '\svchost.exe'
+  selection_install:
+    Image|startswith: 'C:\ProgramData\Microsoft OneDrive\setup\'
+  condition: selection_port and (selection_svchost or selection_install)
+falsepositives:
+  - 由 svchost 承載、正常連到 8443 的 Windows 或第三方服務
+level: medium

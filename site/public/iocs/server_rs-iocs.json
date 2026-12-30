@@ -1,0 +1,386 @@
+[
+  {
+    "type": "sha256",
+    "value": "157a07ec8b155cc9dae988481fe2f3238ce28fd1d3f4963726dd0a0cf22345c1",
+    "description": "釣魚附件 ZIP「2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip」，797,929 bytes。只代表收到附件，不代表已執行",
+    "stability": "variable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "sha256",
+    "value": "d1dee895423384424033d1a5f7055747cc6c57c26d675acd7d4d3d22ca422aab",
+    "description": "ZIP 內的 IMG（ISO 9660）光碟映像，3,276,800 bytes；內含誘餌 exe 與設為隱藏的 Rainmeter.dll、Rainmeter.bin",
+    "stability": "variable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "sha256",
+    "value": "2f05f62e970cc03a5efb97baa7fe235724c741a1a2b692f5e0a3c09e206a82ad",
+    "description": "誘餌 exe，476,464 bytes：未經修改、SignPath Foundation 簽章的合法 Rainmeter SkinInstaller.exe，改名為 PRJ01S002006proc.exe、P1MUS013027raw.exe。正常安裝的 Rainmeter 也有同一個檔案，不可單獨封鎖，要搭配位置判斷",
+    "stability": "stable",
+    "source": "lab;static;real-case",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "sha256",
+    "value": "f2ceb31cd555bf87b4cf6548ab9891fdc1561d3c18a5f3ec52e519cea83c727c",
+    "description": "惡意 Rainmeter.dll（未簽章的 Rust 側載載入器），1,067,008 bytes",
+    "stability": "stable",
+    "source": "lab;static;real-case",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "sha256",
+    "value": "2627639e2b3df1fefb034f52038c9fcdcb200a1f3c1e8231027254c39020f8a1",
+    "description": "Rainmeter.bin（x64 shellcode 載入器加壓縮的木馬本體），561,866 bytes。C2 設定內嵌在它解出的 payload 裡，換了 C2 的批次雜湊應會不同（推論）",
+    "stability": "variable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "sha256",
+    "value": "e6d202882da592365fa7fcd3eb837034a739ccefc12026cd9f2250d4b1e6b6c7",
+    "description": "Server64.dll（最終木馬，只存在記憶體），696,320 bytes。這是靜態解壓得到的原始位元組（MZ/PE 簽名維持抹除）；記憶體中重定位後的雜湊不同，只供比對靜態解壓結果",
+    "stability": "variable",
+    "source": "static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "imphash",
+    "value": "d8a56ae164fdd785efc04449f0e32597",
+    "description": "惡意 Rainmeter.dll 的 imphash",
+    "stability": "stable",
+    "source": "static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "imphash",
+    "value": "16c0470f59854ebb5413807bd55046ac",
+    "description": "Server64.dll 的 imphash（補回 PE 簽名後計算）",
+    "stability": "variable",
+    "source": "static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "pe_export_name",
+    "value": "rustdll.dll",
+    "description": "惡意 Rainmeter.dll 匯出表的內部名稱；另有 run（序號 8）、NvSmartMaxNotifyAppHWND、vkEnumerateInstanceVersion、CreateMpayWebviewSupport 等冒用其他軟體的匯出",
+    "stability": "stable",
+    "source": "static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "directory",
+    "value": "C:\\ProgramData\\Microsoft OneDrive\\setup\\",
+    "description": "木馬安裝資料夾。OneDrive 本來就會建立，正常只有 refcount.ini（OneDrive 自己的檔案）；出現 .exe、.dll、.bin、.hlp 即可疑。清除時不要整個資料夾刪掉",
+    "stability": "stable",
+    "source": "lab;static;real-case;public-alert",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "file_path",
+    "value": "C:\\ProgramData\\Microsoft OneDrive\\setup\\Rainmeter.dll",
+    "description": "側載的惡意 DLL，從光碟複製過來，帶唯讀屬性",
+    "stability": "stable",
+    "source": "lab;real-case",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "file_path",
+    "value": "C:\\ProgramData\\Microsoft OneDrive\\setup\\Rainmeter.bin",
+    "description": "加密的木馬本體，從光碟複製過來，帶唯讀屬性",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "file_path",
+    "value": "C:\\ProgramData\\Microsoft OneDrive\\setup\\PRJ01S002006proc.exe",
+    "description": "實驗室樣本誘餌 exe 的複本，排程工作執行的就是它",
+    "stability": "variable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "file_path",
+    "value": "C:\\ProgramData\\Microsoft OneDrive\\setup\\*.hlp",
+    "description": "鍵盤側錄檔，檔名為 <誘餌 exe 主檔名>.hlp（實驗室為 PRJ01S002006proc.hlp）。UTF-16LE 文字逐位元組 XOR 0x62，開頭 FF FE 不加密。內容隨按鍵變動，雜湊不能當 IOC；可能含密碼，請當機密處理",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "file_name",
+    "value": "PRJ01S002006proc.exe",
+    "description": "實驗室樣本的誘餌 exe 檔名（IMG 裡唯一可見的檔案）",
+    "stability": "variable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "file_name",
+    "value": "P1MUS013027raw.exe",
+    "description": "實際感染電腦上的誘餌 exe 檔名，雜湊與實驗室樣本相同",
+    "stability": "variable",
+    "source": "real-case",
+    "first_seen": "2026-12-30"
+  },
+  {
+    "type": "scheduled_task_name",
+    "value": "Google  Chrome App Help Viewer",
+    "description": "排程工作名稱，Google 與 Chrome 之間有兩個空格。資料夾會變，比對時不要限定資料夾",
+    "stability": "stable",
+    "source": "lab;static;real-case;public-alert",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "scheduled_task_path",
+    "value": "\\Microsoft\\Windows\\DeviceDirectoryClient\\Google  Chrome App Help Viewer",
+    "description": "實驗室樣本的工作完整路徑",
+    "stability": "variable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "scheduled_task_path",
+    "value": "\\Microsoft\\Windows\\USB\\Google  Chrome App Help Viewer",
+    "description": "實際感染電腦的工作完整路徑",
+    "stability": "variable",
+    "source": "real-case",
+    "first_seen": "2026-12-30"
+  },
+  {
+    "type": "file_path",
+    "value": "C:\\Windows\\System32\\Tasks\\Microsoft\\Windows\\DeviceDirectoryClient\\Google  Chrome App Help Viewer",
+    "description": "實驗室樣本的工作定義檔",
+    "stability": "variable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "scheduled_task_config",
+    "value": "BootTrigger; UserId S-1-5-18; RunLevel HighestAvailable; Hidden true; MultipleInstancesPolicy IgnoreNew; 執行上限 72 小時; Author SYSTEM",
+    "description": "實驗室樣本的工作設定：開機觸發、以 SYSTEM 最高權限執行、隱藏；建立後立刻執行一次",
+    "stability": "variable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "defender_setting",
+    "value": "ExclusionPath = C:\\ProgramData",
+    "description": "Defender 排除整個 C:\\ProgramData（含安裝資料夾）。只有剛好等於 C:\\ProgramData 才是木馬的做法；子資料夾的排除可能是正常軟體加的",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "defender_setting",
+    "value": "LowThreatDefaultAction, ModerateThreatDefaultAction, HighThreatDefaultAction, SevereThreatDefaultAction, UnknownThreatDefaultAction = 6",
+    "description": "五個威脅預設動作都改成 6（Allow）；引爆前是 0（未設定）",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "defender_setting",
+    "value": "UILockdown = True",
+    "description": "鎖住 Defender 介面；引爆前是 False",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "registry_value",
+    "value": "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Exclusions\\Paths\\C:\\ProgramData = 0x0",
+    "description": "事件 5007 的 New Value：值名稱 C:\\ProgramData，資料 0",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "registry_value",
+    "value": "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Threats\\ThreatSeverityDefaultAction\\<n> = 0x6",
+    "description": "事件 5007 的 New Value，每個嚴重度各一筆（<n> 為嚴重度代號）",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "registry_value",
+    "value": "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\UX Configuration\\UILockdown = 0x1",
+    "description": "事件 5007 的 New Value",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "process",
+    "value": "svchost.exe -k netsvcs",
+    "description": "木馬外殼：命令列沒有 -s <服務名>，父程序是被注入的工作排程器服務 svchost.exe -k netsvcs -p -s Schedule（不是 services.exe），帶 SYSTEM 權杖卻在使用者 session。被結束後 1 秒內重生",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "process_chain",
+    "value": "<非系統程式> -> winver.exe（立即結束） -> taskmgr.exe（High，經 AppInfo 啟動） -> 以 taskmgr 為父程序的同一支程式（High）",
+    "description": "UAC 繞過，研判為 debug object 手法（與 UACMe 第 59 號一致），過程沒有 UAC 提示",
+    "stability": "variable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "image_load",
+    "value": "Rainmeter.dll（Rainmeter 安裝目錄以外、未簽章）",
+    "description": "簽章有效的 Rainmeter 程式載入同目錄未簽章的 Rainmeter.dll：DLL 側載",
+    "stability": "stable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "remote_thread",
+    "value": "C:\\ProgramData\\Microsoft OneDrive\\setup\\*.exe -> svchost.exe（Schedule 服務）",
+    "description": "CreateRemoteThread 注入工作排程器服務，起始位址在動態配置的記憶體、不屬於任何模組",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "wmi_query",
+    "value": "ROOT\\Microsoft\\Windows\\Defender : SELECT * FROM MSFT_MpPreference",
+    "description": "被注入的工作排程器服務查詢 Defender 設定，接著 Defender 設定被改",
+    "stability": "variable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "domain",
+    "value": "laoshu168.shop",
+    "description": "C2 網域：實驗室樣本內嵌設定的 4 組端點都是它；實驗室 Sysmon 事件 22 看到木馬外殼查詢。也請比對子網域",
+    "stability": "variable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "domain",
+    "value": "pakihjaknmcbag.cn",
+    "description": "C2 網域：同一批木馬的公開釣魚警示（稅務審查通告）。也請比對子網域",
+    "stability": "variable",
+    "source": "public-alert",
+    "first_seen": "2026-12-30"
+  },
+  {
+    "type": "url",
+    "value": "wss://laoshu168.shop:8443/",
+    "description": "C2 端點：WebSocket over 自製 TLS 1.3；握手不送 User-Agent，路徑 /",
+    "stability": "variable",
+    "source": "static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "url",
+    "value": "pakihjaknmcbag.cn:8443",
+    "description": "公開警示寫的 C2 端點",
+    "stability": "variable",
+    "source": "public-alert",
+    "first_seen": "2026-12-30"
+  },
+  {
+    "type": "port",
+    "value": "8443/tcp",
+    "description": "C2 埠，兩批 C2 都是 8443。實驗室完全隔離、C2 無法連線，沒有實際看到 TCP 連線",
+    "stability": "stable",
+    "source": "static;public-alert",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "environment_variable",
+    "value": "SERVER_RS_ENDPOINT",
+    "description": "可覆寫 C2 端點的環境變數（靜態分析）",
+    "stability": "variable",
+    "source": "static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "lure_filename",
+    "value": "2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip",
+    "description": "實驗室樣本的釣魚附件",
+    "stability": "variable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "lure_filename",
+    "value": "2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.img",
+    "description": "ZIP 內的光碟映像",
+    "stability": "variable",
+    "source": "lab;static",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "lure_keyword",
+    "value": "2026年第二期違規違紀人員",
+    "description": "實際感染電腦的釣魚附件主題（完整檔名未確認）",
+    "stability": "variable",
+    "source": "real-case",
+    "first_seen": "2026-12-30"
+  },
+  {
+    "type": "lure_keyword",
+    "value": "稅務審查通告",
+    "description": "公開釣魚警示的附件主題（完整檔名與副檔名未確認）",
+    "stability": "variable",
+    "source": "public-alert",
+    "first_seen": "2026-12-30"
+  },
+  {
+    "type": "event",
+    "value": "Security 4698",
+    "description": "建立排程工作，TaskName 結尾為 \\Google  Chrome App Help Viewer；實驗室的 ClientProcessId 是提權後的誘餌 exe。需要稽核「其他物件存取事件」",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "event",
+    "value": "Microsoft-Windows-TaskScheduler/Operational 106, 129, 200",
+    "description": "同一個工作的註冊、啟動程序、執行動作（清除時另有 141 刪除）",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "event",
+    "value": "Microsoft-Windows-Windows Defender/Operational 5007",
+    "description": "同一秒內多筆設定變更：排除 C:\\ProgramData、ThreatSeverityDefaultAction = 0x6、UILockdown = 0x1（實驗室共 7 筆）",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "event",
+    "value": "Microsoft-Windows-Sysmon/Operational 8",
+    "description": "CreateRemoteThread：來源是安裝資料夾的 exe，目標是工作排程器服務的 svchost",
+    "stability": "stable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "event",
+    "value": "Microsoft-Windows-Sysmon/Operational 22",
+    "description": "木馬外殼查詢 C2 網域；實驗室結果 1460（逾時，因為沒有 DNS 伺服器）",
+    "stability": "variable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  },
+  {
+    "type": "event",
+    "value": "Microsoft-Windows-WMI-Activity/Operational 5858",
+    "description": "ClientProcessId 為工作排程器服務、查詢 MSFT_MpPreference",
+    "stability": "variable",
+    "source": "lab",
+    "first_seen": "2026-12-29"
+  }
+]

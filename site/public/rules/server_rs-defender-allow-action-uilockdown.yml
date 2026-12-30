@@ -1,0 +1,30 @@
+title: Defender 威脅預設動作改成允許或不處理、介面被鎖住（事件 5007，server_rs）
+id: e530d385-15fd-4b0a-ad16-1f8f03b92ba2
+status: experimental
+description: |
+  實驗室裡 server_rs 在同一秒內把 Low、Moderate、High、Severe、Unknown 五個威脅預設動作都改成 6（Allow），
+  並把 UILockdown 設為 1；Defender 對每一項各記一筆 5007。New Value 形如
+  ...\Threats\ThreatSeverityDefaultAction\<n> = 0x6 與 ...\UX Configuration\UILockdown = 0x1。
+  9（不處理）實驗室沒有看過，但與 6 有同樣效果，一併比對。
+  依實驗室觀察撰寫，未在正式環境大量驗證。
+references:
+  - https://exptechtw.github.io/nezumitori/research/detection/
+  - https://github.com/ExpTechTW/nezumitori
+author: whes1015
+date: 2026-12-30
+tags:
+  - attack.defense-evasion
+  - attack.t1562.001
+logsource:
+  product: windows
+  service: windefend
+detection:
+  selection_id:
+    EventID: 5007
+  selection_value:
+    - NewValue|re: '(?i)ThreatSeverityDefaultAction\\\d+ = 0x(6|9)\b'
+    - NewValue|re: '(?i)UILockdown = 0x1\b'
+  condition: selection_id and selection_value
+falsepositives:
+  - 管理者刻意把威脅動作設成允許，或鎖住 Defender 介面（少見）
+level: high

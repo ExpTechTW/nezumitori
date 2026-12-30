@@ -1,0 +1,76 @@
+---
+title: nezumitori
+description: 免費、開源的 server_rs 遠控木馬排查工具：檢查、清除、監看，一個 exe 就能完成。
+template: splash
+hero:
+  title: 你的電腦是不是中了這隻木馬？
+  tagline: nezumitori 幫你檢查 Windows 電腦有沒有感染 server_rs 遠控木馬，找到就清除，之後還能持續監看。免費、開源，一個檔案就能用，不需要安裝。
+  image:
+    file: ../../assets/screens/05-infected.png
+    alt: nezumitori 檢查完成的畫面，顯示紅色「確認感染」
+  actions:
+    - text: 開始使用
+      link: /nezumitori/guide/
+      icon: right-arrow
+    - text: 下載
+      link: https://github.com/ExpTechTW/nezumitori/releases
+      icon: external
+      variant: minimal
+    - text: 研究報告
+      link: /nezumitori/research/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+
+## 你可能需要這個工具，如果…
+
+<CardGrid>
+	<Card title="打開過可疑的壓縮檔" icon="warning">
+		檔名像「違規違紀人員稽查名單公示，請在電腦端查閱」或「稅務審查通告」，打開後裡面只有一個看起來像文件的程式。
+	</Card>
+	<Card title="公司或朋友提醒你" icon="information">
+		資訊人員、同事或朋友說這批檔案是木馬，請你檢查電腦。
+	</Card>
+	<Card title="清除過，想再確認" icon="approve-check">
+		已經處理過，但想確定木馬真的不見了，或是想觀察一段時間。
+	</Card>
+	<Card title="你是資訊人員或研究員" icon="magnifier">
+		需要入侵指標、偵測規則、木馬行為的完整分析。請看[研究報告](/nezumitori/research/)。
+	</Card>
+</CardGrid>
+
+## 三個步驟
+
+<Steps>
+
+1. **檢查**：雙擊 `nezumitori-server-rs.exe`，按「開始檢查」。只會讀取，不會改任何東西，一般電腦 1 到 3 分鐘。
+
+2. **清除**：判定是紅色「確認感染」時，先拔網路線，再按「清除木馬」。清除前會列出要做的事，等你確認。
+
+3. **重新開機，再檢查一次**：工具要求時重新開機，開機後再檢查一次，確認木馬已經不見。
+
+</Steps>
+
+詳細的圖文教學在[使用教學](/nezumitori/guide/)，每一步都有截圖。
+
+## 這隻木馬會做什麼
+
+server_rs 是一隻遠端控制木馬，躲在 `C:\ProgramData\Microsoft OneDrive\setup` 這個看起來像 OneDrive 的資料夾。它會：
+
+- **記錄你在鍵盤上打的每一個字**，包括密碼與聊天內容；
+- **讓攻擊者遠端控制電腦**；
+- 關掉 Windows Defender 對它的檢查，並且每次開機自動執行。
+
+所以清除之後，還要用**另一台乾淨的裝置**更改密碼。做法見[清除之後要做的事](/nezumitori/guide/after/)。
+
+## 作者的話
+
+> 我是 whes1015。身邊有人的電腦中了這隻木馬，所以我做了這個工具。我還在上課，會利用課餘時間盡全力維護。如果你拿到新的木馬樣本，歡迎寄到 [whes1015@gmail.com](mailto:whes1015@gmail.com)，寄送方式見[回報與聯絡](/nezumitori/guide/contact/)。
+
+<CardGrid>
+	<LinkCard title="使用教學" description="給一般使用者：從下載到清除，每一步都有截圖。" href="/nezumitori/guide/" />
+	<LinkCard title="研究報告" description="給資訊人員與研究員：感染鏈、入侵指標、偵測規則。" href="/nezumitori/research/" />
+	<LinkCard title="關於這個專案" description="作者、維護方式、授權。" href="/nezumitori/about/" />
+	<LinkCard title="GitHub" description="原始碼與下載（AGPL-3.0）。" href="https://github.com/ExpTechTW/nezumitori" />
+</CardGrid>
