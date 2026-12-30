@@ -1131,10 +1131,16 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     spacing: 12px;
                     property <Tone> t: root.modal == ModalKind.about ? Tone.neutral : root.modal == ModalKind.message ? Tone.danger : root.modal == ModalKind.confirm-clean ? Tone.danger : Tone.warn;
-                    RoundIcon {
+                    // 關於視窗用 nezumitori 的貓咪圖示（和網站 favicon 同一個檔案）
+                    if root.modal == ModalKind.about: Image {
+                        width: 36px;
+                        height: 36px;
+                        source: @image-url("../../site/public/favicon.svg");
+                    }
+                    if root.modal != ModalKind.about: RoundIcon {
                         size: 36px;
                         icon-size: 22px;
-                        d: root.modal == ModalKind.about ? Icons.shield : root.modal == ModalKind.confirm-reboot || root.modal == ModalKind.rebooting ? Icons.power : Icons.alert;
+                        d: root.modal == ModalKind.confirm-reboot || root.modal == ModalKind.rebooting ? Icons.power : Icons.alert;
                         color: Theme.fg(parent.t);
                         fill: Theme.bg(parent.t);
                     }

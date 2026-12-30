@@ -9,7 +9,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 清除依序做四件事：結束木馬程序、刪除排程工作、隔離檔案、還原 Defender 設定，做完等 10 秒再完整檢查一次。木馬的程式碼注入在 Windows 工作排程器服務裡，工具不會結束這個系統服務，所以清除前偵測到 D3（被注入的服務）時，**清除後一定要重新開機**，記憶體裡的木馬才會消失；沒有 D3 就不必急著重新開機。
 
-本頁依 2.1.3 版的原始碼（`server-rs/src/engine/remediate.rs`）與實驗室的清除測試整理。操作步驟請看[使用教學](/nezumitori/guide/)，各項檢查的條件見 [nezumitori 的判斷邏輯](/nezumitori/research/tool-logic/)。
+本頁依 2.1.4 版的原始碼（`server-rs/src/engine/remediate.rs`）與實驗室的清除測試整理。操作步驟請看[使用教學](/nezumitori/guide/)，各項檢查的條件見 [nezumitori 的判斷邏輯](/nezumitori/research/tool-logic/)。
 
 <Aside type="caution" title="清除只處理已知痕跡">
 木馬取得過 SYSTEM 權限，也有遠端控制功能。實驗室連不到 C2，沒看過 C2 派送其他模組；就算有，工具也不會知道。清除後仍建議備份資料、重灌系統，並用另一台乾淨的裝置更改所有密碼；公司電腦請通報資安單位。

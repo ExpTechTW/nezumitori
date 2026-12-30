@@ -2535,8 +2535,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "nezumitori-server-rs"
-version = "2.1.3"
+name = "nezumitori"
+version = "2.1.4"
 dependencies = [
  "chrono",
  "crossterm",

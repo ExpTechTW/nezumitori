@@ -229,7 +229,7 @@ pub fn usage() -> String {
         "nezumitori {TOOL_VERSION}\n\
          檢查、清除與監看 server_rs 遠控木馬。\n\
          \n\
-         用法：nezumitori-server-rs.exe [選項]\n\
+         用法：nezumitori.exe [選項]\n\
          \n\
          不加選項：開啟視窗，按「開始檢查」，有發現再按「清除木馬」，清除後按「重新開機」；\n\
          「監看」分頁可以掛著持續檢查有沒有連到 C2。\n\
@@ -252,7 +252,7 @@ pub fn usage() -> String {
          需要系統管理員權限（程式會要求提升權限）。報告為 UTF-8（含 BOM）。\n\
          \n\
          這是視窗程式：在 cmd 視窗裡直接輸入時 cmd 不會等它結束。要等結束並取得結束代碼，請用\n\
-         \x20 cmd：        start \"\" /wait nezumitori-server-rs.exe --plain（批次檔裡會自動等待）\n\
-         \x20 PowerShell： Start-Process nezumitori-server-rs.exe '--plain' -Wait -NoNewWindow -PassThru\n",
+         \x20 cmd：        start \"\" /wait nezumitori.exe --plain（批次檔裡會自動等待）\n\
+         \x20 PowerShell： Start-Process nezumitori.exe '--plain' -Wait -NoNewWindow -PassThru\n",
     )
 }

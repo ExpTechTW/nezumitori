@@ -1,4 +1,4 @@
-# nezumitori-server-rs：server_rs 木馬檢查與清除工具 2.1.3
+# nezumitori：server_rs 木馬檢查與清除工具 2.1.4
 
 這個工具檢查 Windows 電腦有沒有感染一隻特定的遠控木馬，也能清除它。這隻木馬透過釣魚附件散布，下文稱 server_rs。已知的附件主題有三批（見[入侵指標](#入侵指標ioc)）：
 
@@ -15,7 +15,8 @@
 | 2.1 | Rust，Windows 11 風格的視窗 | 只換介面，檢查與清除和 2.0 版相同 |
 | 2.1.1 | 同上 | 依實際感染電腦與公開警示修正誤報與漏判，新增監看模式（見下） |
 | 2.1.2 | 同上 | exe 圖示換成紫底白貓，畫面上的名稱改用 nezumitori |
-| 2.1.3（本版） | 同上 | 名稱統一為 nezumitori（視窗標題、關於視窗、命令列、工作管理員），報告資料夾改為 `C:\nezumitori\`，畫面上的「木馬資料夾」改稱「木馬資料夾」，關於視窗拿掉 Slint 標誌。檢查、清除與監看的程式碼和 2.1.1 相同 |
+| 2.1.3 | 同上 | 名稱統一為 nezumitori（視窗標題、關於視窗、命令列、工作管理員），報告資料夾改為 `C:\nezumitori\`，畫面上的「樣本資料夾」改稱「木馬資料夾」，關於視窗拿掉 Slint 標誌。檢查、清除與監看的程式碼和 2.1.1 相同 |
+| 2.1.4（本版） | 同上 | exe 檔名改為 `nezumitori.exe`，和畫面上的名稱一致；關於視窗改用貓咪圖示。檢查、清除與監看的程式碼和 2.1.1 相同，已重新在實驗 VM 測試並重拍截圖 |
 
 2.1.1 版的修正（2026-12-30）。起因是一台實際感染的電腦，以及同一批木馬的公開警示：
 
@@ -59,10 +60,10 @@
 
 ## 檔案
 
-從 [Releases](https://github.com/ExpTechTW/nezumitori/releases) 下載 `nezumitori-server-rs.exe`。只有這一個檔案，不需要安裝。每個 Release 的說明都附有 SHA-256，執行前請先核對：
+從 [Releases](https://github.com/ExpTechTW/nezumitori/releases) 下載 `nezumitori.exe`。只有這一個檔案，不需要安裝。每個 Release 的說明都附有 SHA-256，執行前請先核對：
 
 ```powershell
-Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
+Get-FileHash .\nezumitori.exe -Algorithm SHA256
 ```
 
 需求與注意：
@@ -82,7 +83,7 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 
 ### 第 1 步：檢查（不會修改任何東西）
 
-1. 點兩下 `nezumitori-server-rs.exe`，在 UAC 視窗按「是」。螢幕較小時（例如 1280×800），視窗會自動放到最大。
+1. 點兩下 `nezumitori.exe`，在 UAC 視窗按「是」。螢幕較小時（例如 1280×800），視窗會自動放到最大。
 2. 按右上角的「開始檢查」。
 
 一般電腦大約 1 到 3 分鐘（實驗室 VM 只要 2～6 秒）。完成後，上方的橫幅會顯示判定與下一步。報告存在 `C:\nezumitori\<電腦名稱>-<時間>\`（2.1.2 以前是 `C:\server_rs-triage\`），按「報告資料夾」可以直接開啟。
@@ -122,8 +123,7 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 
 - 環境：Windows 10 22H2，螢幕 1280×800，所以視窗自動放到最大；
 - 電腦名稱、使用者是 VM 的；
-- 1、5、7、8 是 2.1.1 版拍的；2～4、6 是 2.1.0 版拍的，版面相同，只有部分說明文字略有不同（例如 2.1.1 起木馬程式名稱會列出兩個例子）；
-- 2.1.3 起標題列只顯示「nezumitori」，圖示是紫底白貓，報告資料夾是 `C:\nezumitori\`，左欄第一項叫「木馬安裝資料夾」，其餘畫面和截圖相同。
+- 全部是 2.1.4 版拍的。
 
 | 狀態 | 截圖 |
 |---|---|
@@ -205,7 +205,7 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 - 視窗要開著；電腦睡眠或關機時不會監看。
 - 這是補充，不能取代公司防火牆或 DNS 的封鎖與告警。請資訊人員在防火牆或 DNS 封鎖這兩個網域，並對查詢設定告警。
 
-純文字模式：`nezumitori-server-rs.exe --monitor`（按 Ctrl+C 結束），或 `--monitor --minutes 60` 監看 60 分鐘後結束。只監看，不檢查。
+純文字模式：`nezumitori.exe --monitor`（按 Ctrl+C 結束），或 `--monitor --minutes 60` 監看 60 分鐘後結束。只監看，不檢查。
 
 ## 命令列與大量部署
 
@@ -232,12 +232,12 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 exe 是視窗程式。在互動式的命令提示字元或 PowerShell 裡直接輸入時，它們不會等工具結束就回到提示字元：輸出會和提示字元混在一起，`%errorlevel%`、`$LASTEXITCODE` 也不是工具的結束代碼。要等它結束，請這樣執行：
 
 ```bat
-start "" /wait C:\triage\nezumitori-server-rs.exe --plain --no-pause
+start "" /wait C:\triage\nezumitori.exe --plain --no-pause
 echo %errorlevel%
 ```
 
 ```powershell
-$p = Start-Process C:\triage\nezumitori-server-rs.exe '--plain --no-pause' -Wait -NoNewWindow -PassThru
+$p = Start-Process C:\triage\nezumitori.exe '--plain --no-pause' -Wait -NoNewWindow -PassThru
 $p.ExitCode
 ```
 
@@ -256,7 +256,7 @@ $p.ExitCode
 用 PsExec、Intune、GPO 啟動指令碼等方式，以 SYSTEM 或系統管理員身分只做檢查：
 
 ```bat
-C:\tools\nezumitori-server-rs.exe --plain --no-pause --out C:\nezumitori\scan
+C:\tools\nezumitori.exe --plain --no-pause --out C:\nezumitori\scan
 ```
 
 用結束代碼彙整結果（見下一節）。報告寫在各電腦本機，需要時再收回 `findings-before.csv` 或 `findings-before.json`。
@@ -264,7 +264,7 @@ C:\tools\nezumitori-server-rs.exe --plain --no-pause --out C:\nezumitori\scan
 確認感染的電腦，再由資訊人員到場清除，或遠端執行：
 
 ```bat
-C:\triage\nezumitori-server-rs.exe --remediate --yes --reboot --no-pause
+C:\triage\nezumitori.exe --remediate --yes --reboot --no-pause
 ```
 
 ## 怎麼看結果
@@ -436,7 +436,7 @@ C:\triage\nezumitori-server-rs.exe --remediate --yes --reboot --no-pause
 
 2026-12-30 在與正式網路完全隔離的 Proxmox VM 上測試，系統是 Windows 10 Pro 22H2 19045.3803，安裝 Sysmon 15.31。
 
-r1～r9 測的是 2.0 版（全螢幕文字畫面）。2.1 版沒有改檢查與清除的邏輯，只換了介面，所以重測了純文字模式（r10～r13）與視窗操作。2.1.1 版修正了 4 個問題並新增監看，重測的項目在表格最後。
+r1～r9 測的是 2.0 版（全螢幕文字畫面）。2.1 版沒有改檢查與清除的邏輯，只換了介面，所以重測了純文字模式（r10～r13）與視窗操作。2.1.1 版修正了 4 個問題並新增監看，2.1.4 版改名後又重測一次，這兩次的項目在表格最後。
 
 | 測試 | 版本 | 狀態 | 方式 | 結果 |
 |---|---|---|---|---|
@@ -458,10 +458,13 @@ r1～r9 測的是 2.0 版（全螢幕文字畫面）。2.1 版沒有改檢查與
 | 實際電腦重現 | 2.1.1 開發版 | 感染後重新開機、刪掉 `Rainmeter.bin`（同實際那台電腦），木馬沒有在執行 | 視窗，滑鼠點按 | 檢查 4 秒：確認感染（高 30、中 4），沒有 D3。確認視窗多了「這次沒有偵測到被注入的系統服務…」的說明。清除 13 秒後為黃色「曾經感染」（高 26、中 3），「重新開機」不是紅色，清除紀錄最後是一般說明（截圖 7） |
 | 監看 | 2.1.1 開發版 | 接上 | 視窗，7 分鐘、85 輪 | 開始時把 DNS 查詢記錄從關閉、1 MB 改成開啟、20 MB。PowerShell 連到 127.0.0.1:8443 時顯示「注意」。在 hosts 加上 `127.0.0.1 pakihjaknmcbag.cn` 並查詢、連線後，DNS 快取、DNS 查詢記錄、連到 C2 的 IP 都在 5 秒內警報；在木馬資料夾建一個 `x.dll`，30 秒內警報。警告視窗、紅色橫幅、紀錄檔都正確 |
 | 監看（純文字） | 2.1.1 開發版 | 接上 | `--monitor --minutes 1` | 12 輪後自動結束，6 筆警報，結束代碼 2 |
-| r21 檢查 | 本版 | 乾淨系統 | 純文字 | 結束代碼 0，6 秒，掃描 2,007 個檔案，沒有任何發現 |
-| 視窗與監看 | 本版 | 乾淨系統 | 視窗，滑鼠點按 | 檢查 1 秒，綠色「未發現這個木馬」，有「開始監看」按鈕（截圖 5）。監看時模擬查詢 C2 網域並連線：先跳出 DNS 快取與 DNS 查詢記錄的警報，10 秒後連線的警報接在同一個警告視窗裡；DNS 快取裡沒有位址的那一列不再重複列出（截圖 8） |
+| r21 檢查 | 2.1.1 | 乾淨系統 | 純文字 | 結束代碼 0，6 秒，掃描 2,007 個檔案，沒有任何發現 |
+| 視窗與監看 | 2.1.1 | 乾淨系統 | 視窗，滑鼠點按 | 檢查 1 秒，綠色「未發現這個木馬」，有「開始監看」按鈕（截圖 5）。監看時模擬查詢 C2 網域並連線：先跳出 DNS 快取與 DNS 查詢記錄的警報，10 秒後連線的警報接在同一個警告視窗裡；DNS 快取裡沒有位址的那一列不再重複列出（截圖 8） |
+| 視窗流程 | 2.1.4 | 感染中 → 清除 → 重新開機 → 再檢查 | 視窗，滑鼠點按，exe 從「下載」資料夾執行 | 確認感染（高 24、中 4，28 項），清除 18 秒後為「記憶體中仍有木馬」（高 20、中 3），由工具重新開機後為「曾經感染」（高 19、中 3），和 2.1.1 相同 |
+| 實際電腦重現 | 2.1.4 | 同 2.1.1 的重現 | 視窗，滑鼠點按 | 確認感染（高 30、中 4），沒有 D3；清除 13 秒後為「曾經感染」（高 26、中 3）（截圖 7） |
+| 視窗與監看 | 2.1.4 | 乾淨系統 | 視窗，淺色與深色 | 未發現，6 秒（截圖 5、6）。監看 63 輪，模擬查詢 C2 網域並連線後共 4 筆警報（截圖 8） |
 
-以上測的是改名前的 `server-rs-triage.exe`（2.1.1，SHA-256 `40680b4b3e382e67a38cf92e95c640487255af7d2c8a50cdaec45a881ea480bd`）。改名為 `nezumitori-server-rs.exe` 時只換了檔名與 exe 的版本資訊，2.1.2、2.1.3 換了圖示、畫面上的名稱與報告資料夾的位置，檢查、清除與監看的程式碼都相同，所以沒有重新進實驗 VM 測試。
+2.1.1 以前的測試用的是改名前的 `server-rs-triage.exe`（2.1.1 的 SHA-256 為 `40680b4b3e382e67a38cf92e95c640487255af7d2c8a50cdaec45a881ea480bd`）。開源時改名為 `nezumitori-server-rs.exe`，2.1.4 起改為 `nezumitori.exe`；2.1.2～2.1.4 換了檔名、圖示、畫面上的名稱與報告資料夾的位置，檢查、清除與監看的程式碼沒有改。2.1.4 的三列是發布前重新進實驗 VM 測的：感染中的視窗流程用的建置和正式版只差關於視窗的圖示，另外兩列用的就是正式版。
 
 ## 常見問題
 
@@ -499,7 +502,7 @@ brew install mingw-w64
 # 在 repo 根目錄執行
 cargo test --release                                  # 14 個單元測試，在 macOS 上執行
 cargo build --release --target x86_64-pc-windows-gnu
-# 輸出：target/x86_64-pc-windows-gnu/release/nezumitori-server-rs.exe
+# 輸出：target/x86_64-pc-windows-gnu/release/nezumitori.exe
 ```
 
 建置環境：
@@ -509,7 +512,7 @@ cargo build --release --target x86_64-pc-windows-gnu
 - `build.rs` 做兩件事：
   - 用 `slint-build` 編譯 `ui/*.slint`，使用 Fluent 樣式，圖片內嵌進 exe；
   - 用 `embed-resource` 嵌入 [`res/app.rc`](res/app.rc)：圖示、[`res/app.manifest`](res/app.manifest) 與版本資訊。manifest 的內容：要求系統管理員、使用 UTF-8 字碼頁、支援長路徑。
-- 圖示 `res/app.ico` 由 [`res/make_icon.mjs`](res/make_icon.mjs) 產生，來源是網站的標誌（`site/src/assets/logo.svg`，32 px 以上）與分頁圖示（`site/public/favicon.svg`，24 px 以下）。先在 `site/` 執行 `bun install`，再在 `server-rs/` 執行 `node res/make_icon.mjs`。
+- 圖示 `res/app.ico` 由 [`res/make_icon.mjs`](res/make_icon.mjs) 產生，來源是網站的標誌（`site/src/assets/logo.svg`，32 px 以上）與分頁圖示（`site/public/favicon.svg`，24 px 以下）。先在 `site/` 執行 `bun install`，再在 `server-rs/` 執行 `node res/make_icon.mjs`。關於視窗的貓咪則是編譯時直接嵌入 `site/public/favicon.svg`，所以要在完整的 repo 裡編譯。
 
 主要套件：
 
@@ -547,7 +550,7 @@ cargo build --release --target x86_64-pc-windows-gnu
 - `--snapshot <資料夾> --demo <findings-before.json>`：不開視窗，把 18 個畫面狀態（含監看的 5 個，用假資料）各存一張 PNG，淺色與深色各一份，用來檢查排版。
   - 加 `--light` 或 `--dark` 只輸出一種，加 `--scale 2` 輸出兩倍解析度。
   - 在 macOS 上執行時字型是 PingFang TC 與 Menlo，和 Windows 不同。
-  - 例：`cargo run --release -p nezumitori-server-rs -- --snapshot /tmp/shots --demo findings-before.json`
+  - 例：`cargo run --release -p nezumitori -- --snapshot /tmp/shots --demo findings-before.json`
 - 環境變數 `NEZUMITORI_DEMO_FAST=1`：略過示範模式的等待（`--snapshot` 會自動設定）。
 
 修改檢查或清除邏輯後，要在實驗室 VM 重跑感染、清除、重新開機、乾淨四種狀態；只改介面時，至少重跑一次感染狀態的視窗流程與乾淨狀態。實驗室是與網路隔離的 Proxmox VM，建置與測試文件沒有收錄在這個 repo。

@@ -1,6 +1,6 @@
 ---
 title: 下載工具
-description: 從 GitHub 下載 nezumitori-server-rs.exe，處理瀏覽器和 Windows 的警告，並核對檔案雜湊。
+description: 從 GitHub 下載 nezumitori.exe，處理瀏覽器和 Windows 的警告，並核對檔案雜湊。
 sidebar:
   order: 2
 ---
@@ -9,7 +9,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 import Shot from '../../../components/Shot.astro';
 import downloads from '../../../assets/screens/01-downloads.png';
 
-工具只有 `nezumitori-server-rs.exe` 一個檔案，大約 14 MB，不需要安裝。
+工具只有 `nezumitori.exe` 一個檔案，大約 14 MB，不需要安裝。
 
 <Aside type="tip" title="懷疑中毒的電腦，建議用另一台電腦下載">
 木馬會記錄鍵盤，也能遠端控制電腦。用另一台電腦下載後再用隨身碟複製過去，就不必在中毒的電腦上登入任何網站。
@@ -21,13 +21,13 @@ import downloads from '../../../assets/screens/01-downloads.png';
 
 1. 打開 [GitHub 最新版本頁面](https://github.com/ExpTechTW/nezumitori/releases/latest)。頁面上方的說明附有這個版本的 SHA-256，核對檔案時會用到。
 
-2. 往下捲到 **Assets**，按 `nezumitori-server-rs.exe` 下載。`Source code` 是給程式設計師的原始碼，不需要下載。
+2. 往下捲到 **Assets**，按 `nezumitori.exe` 下載。`Source code` 是給程式設計師的原始碼，不需要下載。
 
-   也可以直接下載最新版的 [nezumitori-server-rs.exe](https://github.com/ExpTechTW/nezumitori/releases/latest/download/nezumitori-server-rs.exe)。
+   也可以直接下載最新版的 [nezumitori.exe](https://github.com/ExpTechTW/nezumitori/releases/latest/download/nezumitori.exe)。
 
 3. 下載完成後，檔案通常在「下載」資料夾。
 
-   <Shot src={downloads} alt="檔案總管的下載資料夾，裡面有 nezumitori-server-rs" caption="檔案總管的「下載」資料夾。截圖是 2.1.1 版的藍色盾牌圖示，2.1.2 起換成紫底白貓；右下角的小盾牌是 Windows 加上的，表示執行時需要系統管理員權限。" />
+   <Shot src={downloads} alt="檔案總管的下載資料夾，裡面有 nezumitori" caption="檔案總管的「下載」資料夾，nezumitori 的圖示是紫底白貓。右下角的小盾牌是 Windows 加上的，表示執行時需要系統管理員權限。" />
 
 </Steps>
 
@@ -37,7 +37,7 @@ import downloads from '../../../assets/screens/01-downloads.png';
 
 | 出現的訊息 | 處理方式 |
 |---|---|
-| Edge 顯示「通常不會下載 nezumitori-server-rs.exe」 | 把滑鼠移到這一列，按「…」並選「保留」，再按「顯示更多」和「仍要保留」 |
+| Edge 顯示「通常不會下載 nezumitori.exe」 | 把滑鼠移到這一列，按「…」並選「保留」，再按「顯示更多」和「仍要保留」 |
 | Chrome 顯示「這個檔案不常被下載」 | 按「保留」 |
 | 藍色的「Windows 已保護您的電腦」視窗（SmartScreen） | 按「其他資訊」，再按「仍要執行」 |
 | 防毒軟體刪除或隔離檔案 | 先[核對檔案](/nezumitori/guide/download/#核對檔案)，確認無誤再把檔案加入防毒軟體的例外清單；不確定時請找資訊人員 |
@@ -57,7 +57,7 @@ import downloads from '../../../assets/screens/01-downloads.png';
 2. 貼上下面這一行，按 <kbd>Enter</kbd>：
 
    ```powershell
-   Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
+   Get-FileHash .\nezumitori.exe -Algorithm SHA256
    ```
 
 3. 拿 `Hash` 欄位的值和版本頁面上的值比對，每個字元都要相同，大小寫不影響。

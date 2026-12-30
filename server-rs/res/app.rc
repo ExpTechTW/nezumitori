@@ -4,8 +4,8 @@
 1 ICON "app.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     2,1,3,0
-PRODUCTVERSION  2,1,3,0
+FILEVERSION     2,1,4,0
+PRODUCTVERSION  2,1,4,0
 FILEOS          0x40004
 FILETYPE        0x1
 BEGIN
@@ -14,11 +14,11 @@ BEGIN
     BLOCK "040404B0"
     BEGIN
       VALUE "FileDescription", "nezumitori"
-      VALUE "FileVersion", "2.1.3"
+      VALUE "FileVersion", "2.1.4"
       VALUE "ProductName", "nezumitori"
-      VALUE "ProductVersion", "2.1.3"
-      VALUE "OriginalFilename", "nezumitori-server-rs.exe"
-      VALUE "InternalName", "nezumitori-server-rs"
+      VALUE "ProductVersion", "2.1.4"
+      VALUE "OriginalFilename", "nezumitori.exe"
+      VALUE "InternalName", "nezumitori"
     END
   END
   BLOCK "VarFileInfo"

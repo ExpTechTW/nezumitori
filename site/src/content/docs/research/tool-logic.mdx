@@ -1,6 +1,6 @@
 ---
 title: nezumitori 的判斷邏輯
-description: nezumitori-server-rs 2.1.3 每一項檢查（A1～H）的確切條件、等級與範圍，判定與結束代碼的規則，報告檔與監看模式的運作方式，以及已知限制。
+description: nezumitori 2.1.4 每一項檢查（A1～H）的確切條件、等級與範圍，判定與結束代碼的規則，報告檔與監看模式的運作方式，以及已知限制。
 sidebar:
   order: 14
 ---
@@ -9,10 +9,10 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 nezumitori 只認得 server_rs 這一隻木馬的已知痕跡。判定只看「高」等級的發現落在「現況」還是「歷史」：現況有「高」是 2，只有歷史的「高」或只有「中」是 1，什麼都沒有是 0。檢查只會讀取，不修改任何東西，要按下清除（或加 `--remediate`）才會動手，清除的細節見[清除流程](/nezumitori/research/remediation/)。
 
-本頁依 2.1.3 版的原始碼（repo 的 `server-rs/src/`）整理，條件寫的是程式實際的比對方式。操作方式請看[使用教學](/nezumitori/guide/)。
+本頁依 2.1.4 版的原始碼（repo 的 `server-rs/src/`）整理，條件寫的是程式實際的比對方式。操作方式請看[使用教學](/nezumitori/guide/)。
 
 <Aside type="note" title="版本">
-實驗室驗證的是 2.1.1 版（`TOOL_VERSION` 為 `2.1.1 Rust (2026-12-30)`）。開源時 exe 改名為 `nezumitori-server-rs.exe`，2.1.2、2.1.3 換了圖示、畫面上的名稱與報告資料夾的位置，檢查、清除、監看的程式碼都沒有改，所以沒有重新進實驗 VM 驗證。驗證紀錄見[研究方法與驗證](/nezumitori/research/methodology/)。
+實驗室驗證過 2.1.1 版（`TOOL_VERSION` 為 `2.1.1 Rust (2026-12-30)`）與 2.1.4 版。開源時 exe 改名為 `nezumitori-server-rs.exe`，2.1.4 起改為 `nezumitori.exe`；2.1.2～2.1.4 換了圖示、畫面上的名稱與報告資料夾的位置，檢查、清除、監看的程式碼沒有改。2.1.4 版重新在實驗 VM 跑過感染、清除、重新開機、乾淨系統與監看，結果和 2.1.1 相同。驗證紀錄見[研究方法與驗證](/nezumitori/research/methodology/)。
 </Aside>
 
 ## 執行順序

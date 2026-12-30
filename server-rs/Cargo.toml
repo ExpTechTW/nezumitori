@@ -1,6 +1,6 @@
 [package]
-name = "nezumitori-server-rs"
-version = "2.1.3"
+name = "nezumitori"
+version = "2.1.4"
 description = "nezumitori：server_rs 遠控木馬的檢查、清除與監看工具（Windows 視窗版）"
 edition.workspace = true
 license.workspace = true
@@ -8,7 +8,7 @@ publish.workspace = true
 repository.workspace = true
 
 [[bin]]
-name = "nezumitori-server-rs"
+name = "nezumitori"
 path = "src/main.rs"
 
 [dependencies]

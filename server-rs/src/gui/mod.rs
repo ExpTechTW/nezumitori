@@ -936,7 +936,7 @@ pub fn run(ctx: Ctx, base_out: Option<PathBuf>, no_file_scan: bool, demo: Option
     let ui = match MainWindow::new() {
         Ok(u) => u,
         Err(e) => {
-            sys::message_box("nezumitori", &format!("無法開啟視窗：{e}\n\n請改用命令列：nezumitori-server-rs.exe --plain"));
+            sys::message_box("nezumitori", &format!("無法開啟視窗：{e}\n\n請改用命令列：nezumitori.exe --plain"));
             return 3;
         }
     };

@@ -710,7 +710,7 @@ fn stdout_valid() -> bool {
     unsafe { GetStdHandle(STD_OUTPUT_HANDLE).is_ok_and(|h| !h.is_invalid() && !h.0.is_null()) }
 }
 
-/// 標準輸出被導向到檔案或管線（例如 `nezumitori-server-rs.exe > out.txt`）：改用純文字模式。
+/// 標準輸出被導向到檔案或管線（例如 `nezumitori.exe > out.txt`）：改用純文字模式。
 pub fn stdout_redirected() -> bool {
     stdout_valid() && !stdout_is_console()
 }

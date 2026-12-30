@@ -1,7 +1,7 @@
 //! 已知指標：來自 2026-12-29 在隔離實驗室實際引爆樣本的結果（與 triage.ps1 相同），
 //! 2026-12-30 依一台實際感染電腦（另一批誘餌）補充：誘餌 exe 檔名與排程工作資料夾會變。
 
-pub const TOOL_VERSION: &str = "2.1.3 (2026-12-30)";
+pub const TOOL_VERSION: &str = "2.1.4 (2026-12-30)";
 
 /// 木馬安裝資料夾（refcount.ini 是 OneDrive 安裝程式自己的檔案，不是樣本）。
 pub const INSTALL_DIR: &str = r"C:\ProgramData\Microsoft OneDrive\setup";

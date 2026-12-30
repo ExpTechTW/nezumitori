@@ -5,7 +5,7 @@
 
 nezumitori 是針對特定 Windows 遠控木馬（RAT）家族的檢查、清除與監看工具。名稱取自日文的「鼠捕り」（捕鼠器），RAT 剛好也是老鼠的意思。
 
-每個木馬家族各有一個子專案和一個 exe，只認得自己負責的那一隻，不能取代一般的防毒軟體。檢查項目來自靜態分析，以及在隔離實驗室實際執行樣本後觀察到的行為。
+目前支援 server_rs 這一個木馬家族，只認得這一隻，不能取代一般的防毒軟體。檢查項目來自靜態分析，以及在隔離實驗室實際執行樣本後觀察到的行為。
 
 | 文件 | 對象 | 內容 |
 |---|---|---|
@@ -23,7 +23,7 @@ nezumitori 是針對特定 Windows 遠控木馬（RAT）家族的檢查、清除
 
 | 子專案 | 木馬 | 版本 | 功能 |
 |---|---|---|---|
-| [`server-rs/`](server-rs/) | server_rs：Rust 撰寫的遠控木馬，以「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚壓縮檔散布 | 2.1.3 | 檢查、清除、監看（DNS 查詢與 C2 連線）。Windows 10／11，單一 exe，有視窗介面與命令列兩種用法 |
+| [`server-rs/`](server-rs/) | server_rs：Rust 撰寫的遠控木馬，以「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚壓縮檔散布 | 2.1.4 | 檢查、清除、監看（DNS 查詢與 C2 連線）。Windows 10／11，單一 exe，有視窗介面與命令列兩種用法 |
 
 ## 快速開始
 
@@ -62,8 +62,8 @@ nezumitori 是針對特定 Windows 遠控木馬（RAT）家族的檢查、清除
 
 ```text
 nezumitori/
-├── Cargo.toml      # workspace：每個木馬家族一個 crate
-├── server-rs/      # nezumitori-server-rs.exe（Rust + Slint）
+├── Cargo.toml      # workspace；之後支援其他木馬家族時，再加入對應的 crate
+├── server-rs/      # nezumitori.exe 的原始碼（Rust + Slint），對應 server_rs
 └── site/           # 說明網站（Astro + Starlight），部署到 GitHub Pages
 ```
 
@@ -80,7 +80,7 @@ cargo test --release
 cargo build --release --target x86_64-pc-windows-gnu
 ```
 
-輸出在 `target/x86_64-pc-windows-gnu/release/`，每個子專案各一個 exe，細節見各子專案 README 的「從原始碼建置」。
+輸出是 `target/x86_64-pc-windows-gnu/release/nezumitori.exe`，細節見各子專案 README 的「從原始碼建置」。
 
 ### 網站
 
