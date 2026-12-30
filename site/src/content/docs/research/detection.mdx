@@ -1,19 +1,19 @@
 ---
 title: 偵測與獵捕
-description: server_rs 的 Sigma 規則、Microsoft Defender XDR 與 Sentinel 搜捕查詢、不需要 SIEM 的 Get-WinEvent 查詢，以及 DNS 與防火牆的封鎖建議。
+description: server_rs 的 Sigma 規則、Microsoft Defender XDR 與 Sentinel 的搜捕查詢、不需要 SIEM 的 Get-WinEvent 查詢，以及 DNS 與防火牆的封鎖建議。
 sidebar:
   order: 13
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-結論：最可靠的訊號是「Defender 排除整個 `C:\ProgramData`」「名稱有兩個空格的排程工作」「工作排程器 svchost 開出沒有 `-s` 的 svchost」「安裝資料夾出現 exe、dll、bin、hlp」。C2 網域已知會變，只能當輔助；TCP 8443 適合告警，不適合直接封鎖。
+最可靠的訊號有四個：Defender 排除整個 `C:\ProgramData`、名稱有兩個空格的排程工作、工作排程器 svchost 開出沒有 `-s` 的 svchost，以及安裝資料夾出現 exe、dll、bin、hlp。C2 網域已知會變，只能當輔助；TCP 8443 適合告警，不適合直接封鎖。
 
 <Aside type="caution" title="依實驗室觀察撰寫，未在正式環境大量驗證">
-本頁每一條規則與查詢都是依隔離實驗室的觀察撰寫，未在正式環境大量驗證。部署前請先在自己的環境回溯測試、調整誤報。實驗室只有一台英文介面的 Windows 10 Pro 22H2，C2 也連不上，所以網路類的規則是依靜態設定推得。
+本頁每一條規則與查詢都是依隔離實驗室的觀察寫成，沒有在正式環境大量驗證，部署前請先在自己的環境回溯測試、調整誤報。實驗室只有一台英文介面的 Windows 10 Pro 22H2，C2 也連不上，所以網路類的規則是從靜態設定推斷的。
 </Aside>
 
-## 哪些特徵可以拿來獵捕
+## 可以拿來獵捕的特徵
 
 | 特徵 | 穩定度 | 資料來源 | 備註 |
 |---|---|---|---|
@@ -31,7 +31,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Sigma 規則
 
-每條規則一個檔案，`status: experimental`，`author: whes1015`，`date: 2026-12-30`。
+每條規則各一個檔案，都是 `status: experimental`、`author: whes1015`、`date: 2026-12-30`。
 
 | 檔案 | 資料來源 | 偵測什麼 | 等級 |
 |---|---|---|---|
@@ -50,11 +50,11 @@ import { Aside } from '@astrojs/starlight/components';
 | [`server_rs-c2-dns-client.yml`](/nezumitori/rules/server_rs-c2-dns-client.yml) | DNS Client 3006／3008／3020 | 同上 | high |
 | [`server_rs-outbound-8443.yml`](/nezumitori/rules/server_rs-outbound-8443.yml) | network_connection | svchost 或安裝資料夾的程式連出 TCP 8443 | medium |
 
-需要的記錄設定：Security 要開「稽核其他物件存取事件」（4698）與「稽核程序建立」含命令列（4688）；TaskScheduler/Operational 與 DNS Client/Operational 預設可能關閉；Sysmon 的設定必須記錄未簽章 DLL 的映像載入（7）與 Defender 登錄鍵（13）。
+這些規則需要先開好記錄：Security 要開「稽核其他物件存取事件」（4698）與含命令列的「稽核程序建立」（4688）；TaskScheduler/Operational 與 DNS Client/Operational 預設可能是關閉的；Sysmon 的設定必須記錄未簽章 DLL 的映像載入（7）與 Defender 登錄鍵（13）。
 
 ### 排程工作（Security）
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：目前沒有已知的正常軟體使用這個名稱；排查工具清除時刪除工作會產生 4699。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。目前沒有已知的正常軟體使用這個名稱；nezumitori 清除時刪除工作會產生 4699，這是預期中的誤報。
 
 [下載 `server_rs-task-security.yml`](/nezumitori/rules/server_rs-task-security.yml)
 
@@ -104,7 +104,7 @@ level: high
 
 ### 排程工作（TaskScheduler 記錄）
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：同上；清除時會產生 141。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。預期誤報同上，清除時刪除工作會產生 141。
 
 [下載 `server_rs-task-taskscheduler.yml`](/nezumitori/rules/server_rs-task-taskscheduler.yml)
 
@@ -148,7 +148,7 @@ level: high
 
 ### 從安裝資料夾啟動的程序
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：未確認。實驗室的乾淨系統裡這個資料夾只有 `refcount.ini`，沒有看過 OneDrive 從這裡執行程式。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。誤報情況未確認：實驗室的乾淨系統裡，這個資料夾只有 `refcount.ini`，沒有看過 OneDrive 從這裡執行程式。
 
 [下載 `server_rs-install-dir-process.yml`](/nezumitori/rules/server_rs-install-dir-process.yml)
 
@@ -186,7 +186,7 @@ level: high
 
 ### 安裝資料夾出現可執行檔或資料檔
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：同上，未確認。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。誤報情況同上，未確認。
 
 [下載 `server_rs-install-dir-file-write.yml`](/nezumitori/rules/server_rs-install-dir-file-write.yml)
 
@@ -228,7 +228,7 @@ level: high
 
 ### Rainmeter.dll 側載
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：裝在其他位置或可攜版的 Rainmeter。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。裝在其他位置的 Rainmeter 或可攜版 Rainmeter 會誤報。
 
 [下載 `server_rs-rainmeter-dll-sideload.yml`](/nezumitori/rules/server_rs-rainmeter-dll-sideload.yml)
 
@@ -269,7 +269,7 @@ level: high
 
 ### 工作管理員開出非系統程式
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：使用者在工作管理員用「執行新工作」啟動 `C:\Windows\` 以外的程式。和其他規則同時命中時才有鑑別力。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。使用者在工作管理員用「執行新工作」啟動 `C:\Windows\` 以外的程式時會誤報，所以要和其他規則同時命中才有鑑別力。
 
 [下載 `server_rs-taskmgr-parent-uac-bypass.yml`](/nezumitori/rules/server_rs-taskmgr-parent-uac-bypass.yml)
 
@@ -308,7 +308,7 @@ level: medium
 
 ### svchost 開出沒有 -s 的 svchost
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：未確認，實驗室的乾淨系統沒有看過 svchost 開出 svchost。實驗室裡父程序的命令列是 `svchost.exe -k netsvcs -p -s Schedule`。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。誤報情況未確認，實驗室的乾淨系統沒有看過 svchost 開出 svchost。實驗室裡父程序的命令列是 `svchost.exe -k netsvcs -p -s Schedule`。
 
 [下載 `server_rs-svchost-child-of-svchost.yml`](/nezumitori/rules/server_rs-svchost-child-of-svchost.yml)
 
@@ -348,7 +348,7 @@ level: high
 
 ### 對 svchost 建立遠端執行緒
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：裝在 `Program Files` 以外、會注入 svchost 的防毒或監控軟體。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。裝在 `Program Files` 以外、會注入 svchost 的防毒或監控軟體會誤報。
 
 [下載 `server_rs-remote-thread-svchost.yml`](/nezumitori/rules/server_rs-remote-thread-svchost.yml)
 
@@ -388,7 +388,7 @@ level: high
 
 ### Defender 排除整個 C:\ProgramData（事件 5007）
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：管理者刻意排除整個 `C:\ProgramData`（不建議的設定）。**不要放寬成「排除路徑開頭是 `C:\ProgramData`」**：一台實際感染的電腦上，某套正常的商用軟體排除了 `C:\ProgramData` 底下的子資料夾，舊版排查工具就是這樣誤報的。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。管理者刻意排除整個 `C:\ProgramData`（不建議這樣設定）時會誤報。**不要把條件放寬成「排除路徑開頭是 `C:\ProgramData`」**。一台實際感染的電腦上，某套正常的商用軟體排除了 `C:\ProgramData` 底下的子資料夾，舊版 nezumitori 就是因為這樣誤報。
 
 [下載 `server_rs-defender-exclusion-programdata-5007.yml`](/nezumitori/rules/server_rs-defender-exclusion-programdata-5007.yml)
 
@@ -425,7 +425,7 @@ level: high
 
 ### Defender 排除整個 C:\ProgramData（登錄）
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：同上。實驗室裡寫入者是 `MsMpEng.exe`。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。預期誤報同上。實驗室裡寫入這個登錄值的是 `MsMpEng.exe`。
 
 [下載 `server_rs-defender-exclusion-programdata-registry.yml`](/nezumitori/rules/server_rs-defender-exclusion-programdata-registry.yml)
 
@@ -462,7 +462,7 @@ level: high
 
 ### Defender 威脅預設動作與介面鎖定
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：管理者刻意把威脅動作設成允許或鎖住介面，少見。實驗室裡 7 筆 5007 在同一秒內出現，同一台電腦短時間內多筆命中更可疑。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。管理者刻意把威脅動作設成允許或鎖住介面時會誤報，但很少見。實驗室裡 7 筆 5007 在同一秒內出現，同一台電腦短時間內多筆命中就更可疑。
 
 [下載 `server_rs-defender-allow-action-uilockdown.yml`](/nezumitori/rules/server_rs-defender-allow-action-uilockdown.yml)
 
@@ -501,7 +501,7 @@ level: high
 
 ### C2 網域查詢（Sysmon）
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：資安人員或排查工具的測試。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。資安人員的測試或 nezumitori 的測試會誤報。
 
 [下載 `server_rs-c2-dns-query-sysmon.yml`](/nezumitori/rules/server_rs-c2-dns-query-sysmon.yml)
 
@@ -540,7 +540,7 @@ level: high
 
 ### C2 網域查詢（DNS Client 記錄）
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：同上。這個記錄預設關閉，事發當時通常沒有。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。預期誤報同上。這個記錄預設關閉，事發當時通常沒有資料。
 
 [下載 `server_rs-c2-dns-client.yml`](/nezumitori/rules/server_rs-c2-dns-client.yml)
 
@@ -585,7 +585,7 @@ level: high
 
 ### 連出 TCP 8443
 
-依實驗室觀察撰寫，未在正式環境大量驗證。預期誤報：由 svchost 承載、正常連到 8443 的服務。命中後請確認 svchost 的命令列與父程序。實驗室沒有實際看到這條連線。
+這條規則依實驗室觀察撰寫，沒有在正式環境大量驗證。由 svchost 承載、正常連到 8443 的服務會誤報，命中後請確認 svchost 的命令列與父程序。實驗室沒有實際看到這條連線。
 
 [下載 `server_rs-outbound-8443.yml`](/nezumitori/rules/server_rs-outbound-8443.yml)
 
@@ -626,9 +626,9 @@ level: medium
 
 ## Microsoft Defender XDR 進階搜捕
 
-以下查詢都依實驗室觀察撰寫，未在正式環境大量驗證。欄位名稱以 Defender XDR 的進階搜捕結構描述為準；`DnsQueryResponse` 與 `ScheduledTask*` 事件的 `AdditionalFields` 內容可能隨版本不同，請先確認。
+以下查詢都依實驗室觀察撰寫，沒有在正式環境大量驗證。欄位名稱以 Defender XDR 進階搜捕的結構描述為準，`DnsQueryResponse` 與 `ScheduledTask*` 事件的 `AdditionalFields` 內容可能因版本而不同，使用前請先確認。
 
-安裝資料夾的檔案與程序。預期誤報：未確認（乾淨系統沒有看過）。
+安裝資料夾的檔案與程序。誤報情況未確認（乾淨系統沒有看過）。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -644,7 +644,7 @@ union
 | order by Timestamp desc
 ```
 
-已知雜湊。誘餌 exe 是合法的 Rainmeter 程式，只在 Rainmeter 安裝目錄以外才算。預期誤報：可攜版 Rainmeter 會命中誘餌 exe 那一條。
+已知雜湊。誘餌 exe 是合法的 Rainmeter 程式，只有出現在 Rainmeter 安裝目錄以外才算；可攜版 Rainmeter 會命中誘餌 exe 那一條。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -661,7 +661,7 @@ DeviceFileEvents
 | project Timestamp, DeviceName, ActionType, FolderPath, SHA256, InitiatingProcessFileName
 ```
 
-排程工作。預期誤報：目前沒有已知的正常軟體使用這個名稱。
+排程工作。目前沒有已知的正常軟體使用這個名稱。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -673,7 +673,7 @@ DeviceEvents
           InitiatingProcessFolderPath, InitiatingProcessCommandLine
 ```
 
-svchost 外殼與 UAC 繞過的程序鏈。預期誤報：工作管理員「執行新工作」會命中第二段。
+svchost 外殼與 UAC 繞過的程序鏈。工作管理員的「執行新工作」會命中第二段。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -687,7 +687,7 @@ DeviceProcessEvents
           AccountName, InitiatingProcessFileName, InitiatingProcessCommandLine
 ```
 
-Rainmeter 側載。預期誤報：裝在其他位置的 Rainmeter。
+Rainmeter 側載。裝在其他位置的 Rainmeter 會誤報。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -699,7 +699,7 @@ DeviceImageLoadEvents
           InitiatingProcessFolderPath, InitiatingProcessSHA256
 ```
 
-Defender 設定的登錄變更。實驗室裡這些值是 MsMpEng 寫入的；Defender XDR 是否記錄 Defender 對自身設定鍵的寫入未確認，查不到時改用下方 Sentinel 的 5007 查詢。預期誤報：管理者刻意的設定。
+Defender 設定的登錄變更。實驗室裡這些值是 MsMpEng 寫入的，Defender XDR 會不會記錄 Defender 對自己設定鍵的寫入未確認，查不到時改用下方 Sentinel 的 5007 查詢。管理者刻意的設定會誤報。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -715,7 +715,7 @@ DeviceRegistryEvents
           RegistryValueData, InitiatingProcessFileName
 ```
 
-C2 網域與 8443 連線。預期誤報：由 svchost 承載、正常連到 8443 的服務。
+C2 網域與 8443 連線。由 svchost 承載、正常連到 8443 的服務會誤報。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -730,7 +730,7 @@ DeviceNetworkEvents
           InitiatingProcessFileName, InitiatingProcessCommandLine
 ```
 
-DNS 查詢。預期誤報：資安人員的測試。
+DNS 查詢。資安人員的測試會誤報。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -743,9 +743,9 @@ DeviceEvents
 
 ## Microsoft Sentinel
 
-以下查詢都依實驗室觀察撰寫，未在正式環境大量驗證。假設 Security 事件收進 `SecurityEvent`，Sysmon 與 Defender 記錄收進 `Event`（`EventData` 欄是事件 XML）。
+以下查詢都依實驗室觀察撰寫，沒有在正式環境大量驗證。查詢假設 Security 事件收進 `SecurityEvent`，Sysmon 與 Defender 記錄收進 `Event`（`EventData` 欄是事件 XML）。
 
-排程工作（Security 4698／4699／4702）。預期誤報：清除時的 4699。
+排程工作（Security 4698／4699／4702）。清除時產生的 4699 會誤報。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -756,7 +756,7 @@ SecurityEvent
 | project TimeGenerated, Computer, EventID, SubjectUserName, EventData
 ```
 
-可疑程序啟動（Security 4688，與排查工具的 F8 相同條件）。預期誤報：工作管理員「執行新工作」。
+可疑程序啟動（Security 4688，條件與 nezumitori 的 F8 相同）。工作管理員的「執行新工作」會誤報。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -768,7 +768,7 @@ SecurityEvent
 | project TimeGenerated, Computer, NewProcessName, ParentProcessName, CommandLine, SubjectUserName
 ```
 
-Defender 5007。預期誤報：管理者刻意的設定。
+Defender 5007。管理者刻意的設定會誤報。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -783,7 +783,7 @@ Event
 | order by Minute desc
 ```
 
-Sysmon 1、7、8、11、22 一次查。預期誤報：見上方各條 Sigma 規則。
+一次查 Sysmon 1、7、8、11、22。誤報情況見上方各條 Sigma 規則。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -815,7 +815,7 @@ Event
           ImageLoaded, SourceImage, TargetImage, TargetFilename, QueryName
 ```
 
-DNS 伺服器記錄與防火牆。預期誤報：8443 那一段會列出所有連到外部 8443 的內部主機，要再人工篩。
+DNS 伺服器記錄與防火牆。8443 那一段會列出所有連到外部 8443 的內部主機，要再人工篩選。
 
 ```kusto
 // 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -834,11 +834,11 @@ CommonSecurityLog
 | order by Count desc
 ```
 
-## 沒有 SIEM：用 Get-WinEvent 查
+## 沒有 SIEM 時用 Get-WinEvent 查詢
 
-以下 PowerShell 都依實驗室觀察撰寫，未在正式環境大量驗證。請以系統管理員身分執行；只讀取事件記錄，不修改任何東西。Windows 事件記錄的 XPath 只能比對「整個字串相等」，不能用 `contains`，所以名稱有變化的條件先用 XPath 依事件 ID 篩，再用 PowerShell 比對。讀很多事件時會比較慢。
+以下 PowerShell 都依實驗室觀察撰寫，沒有在正式環境大量驗證。請以系統管理員身分執行，這些指令只讀取事件記錄，不會修改任何東西。Windows 事件記錄的 XPath 只能比對整個字串是否相等，不能用 `contains`，所以名稱會變化的條件先用 XPath 依事件 ID 篩選，再交給 PowerShell 比對，事件一多就會比較慢。
 
-先定義一個取出事件欄位的小函式，下面每一段都會用到：
+先定義取出事件欄位的小函式，下面每一段都會用到：
 
 ```powershell
 # 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -852,7 +852,7 @@ $c2Re     = '(?i)(^|\.)(laoshu168\.shop|pakihjaknmcbag\.cn)\.?$'
 $tamperRe = '(?i)\\Exclusions\\Paths\\C:\\ProgramData\\?\s*=|ThreatSeverityDefaultAction\\\d+ = 0x(6|9)\b|UILockdown = 0x1\b'
 ```
 
-排程工作被建立、刪除或修改（Security 4698／4699／4702）。預期誤報：清除時的 4699。
+排程工作被建立、刪除或修改（Security 4698／4699／4702）。清除時產生的 4699 會誤報。
 
 ```powershell
 # 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -862,7 +862,7 @@ Get-WinEvent -LogName Security -FilterXPath '*[System[(EventID=4698 or EventID=4
     Select-Object Time, Id, TaskName
 ```
 
-TaskScheduler 記錄（106 註冊、129 啟動程序、141 刪除、200 執行）。預期誤報：清除時的 141。
+TaskScheduler 記錄（106 註冊、129 啟動程序、141 刪除、200 執行）。清除時產生的 141 會誤報。
 
 ```powershell
 # 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -871,7 +871,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-TaskScheduler/Operational' -FilterXPath
     Where-Object { $_.TaskName -match $taskRe }
 ```
 
-Defender 設定被改成木馬的樣子（5007）。預期誤報：管理者刻意的設定。
+Defender 設定被改成和木馬相同的值（5007）。管理者刻意的設定會誤報。
 
 ```powershell
 # 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -880,7 +880,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -FilterXP
     Where-Object { $_.NewValue -match $tamperRe }
 ```
 
-查詢過 C2 網域：Sysmon 22 與 DNS Client 3006／3008／3020。前兩段用 XPath 比對完整網域（快）；第三段讀出全部 Sysmon 22 再比對子網域（慢）。預期誤報：資安人員的測試。
+是否查詢過 C2 網域（Sysmon 22 與 DNS Client 3006／3008／3020）。前兩段用 XPath 比對完整網域，速度快；第三段讀出全部 Sysmon 22 再比對子網域，比較慢。資安人員的測試會誤報。
 
 ```powershell
 # 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -896,7 +896,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath '*[Sys
     Where-Object { $_.QueryName -match $c2Re }
 ```
 
-Sysmon 的程序、注入、檔案事件（1、8、11，與排查工具的 F5～F7 相同條件，另加 svchost 外殼）。預期誤報：工作管理員「執行新工作」；裝在 Windows 資料夾以外、會注入 svchost 的安全軟體。
+Sysmon 的程序、注入、檔案事件（1、8、11，條件與 nezumitori 的 F5～F7 相同，另外加上 svchost 外殼）。工作管理員的「執行新工作」，以及裝在 Windows 資料夾以外、會注入 svchost 的安全軟體會誤報。
 
 ```powershell
 # 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -914,7 +914,7 @@ Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath '*[Sys
     Select-Object Time, Id, Image, ParentImage, CommandLine, SourceImage, TargetImage, TargetFilename
 ```
 
-沒有 Sysmon 時的程序建立（Security 4688，需要開啟程序建立稽核）。預期誤報：工作管理員「執行新工作」。
+沒有 Sysmon 時的程序建立（Security 4688，需要開啟程序建立稽核）。工作管理員的「執行新工作」會誤報。
 
 ```powershell
 # 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -925,7 +925,7 @@ Get-WinEvent -LogName Security -FilterXPath '*[System[EventID=4688]]' -MaxEvents
 
 ### 現況快速檢查（唯讀）
 
-依實驗室觀察撰寫，未在正式環境大量驗證。只讀取，不修改任何設定。完整的檢查與清除請用[排查工具](/nezumitori/guide/)。
+依實驗室觀察撰寫，沒有在正式環境大量驗證。這段只讀取，不修改任何設定；完整的檢查與清除請用 [nezumitori](/nezumitori/guide/)。
 
 ```powershell
 # 依實驗室觀察撰寫，未在正式環境大量驗證
@@ -957,17 +957,17 @@ Get-NetTCPConnection -RemotePort 8443 -ErrorAction SilentlyContinue |
 
 | 位置 | 建議 | 說明 |
 |---|---|---|
-| DNS 伺服器、DNS 防火牆 | 封鎖 `laoshu168[.]shop` 與 `pakihjaknmcbag[.]cn`，**包括所有子網域**（RPZ 或 sinkhole），並對每一筆查詢告警 | 查詢本身就是感染訊號：實驗室裡外殼一啟動就查詢 C2，外殼被結束後重生，1 秒內又查詢一次。封鎖後記錄查詢來源，即可找出受害主機 |
+| DNS 伺服器、DNS 防火牆 | 封鎖 `laoshu168[.]shop` 與 `pakihjaknmcbag[.]cn`，**包括所有子網域**（RPZ 或 sinkhole），並對每一筆查詢告警 | 查詢本身就是感染訊號：實驗室裡外殼一啟動就查詢 C2，外殼被結束後重生，1 秒內又查詢一次。封鎖後記錄查詢來源，就能找出受害主機 |
 | Proxy、次世代防火牆 | 以 FQDN（含萬用字元子網域）封鎖這兩個網域 | 公開警示寫的端點是 `pakihjaknmcbag[.]cn:8443`，靜態設定是 `wss://laoshu168[.]shop:8443` |
-| 防火牆 | 對工作站連出的 **TCP 8443 告警**，不要一律封鎖 | 兩批 C2 都用 8443，但正常軟體也會用。告警時優先看連線程序是 svchost 的主機 |
-| TLS 檢查 | 不要依賴 | 木馬用自製的 TLS 1.3，JA3／JA4 指紋會和瀏覽器、SChannel 不同。是否送出 SNI 未確認。WebSocket 握手不送 `User-Agent`、路徑 `/`，但在 TLS 裡面，看不到 |
+| 防火牆 | 對工作站連出的 **TCP 8443 告警**，不要一律封鎖 | 兩批 C2 都用 8443，但正常軟體也會用。告警時優先看發起連線的程序是 svchost 的主機 |
+| TLS 檢查 | 不要依賴 | 木馬用自製的 TLS 1.3，JA3／JA4 指紋會和瀏覽器、SChannel 不同。是否送出 SNI 未確認。WebSocket 握手不送 `User-Agent`、路徑是 `/`，但都包在 TLS 裡面，看不到 |
 | IP 封鎖 | 目前沒有 IP 類 IOC | 實驗室沒有 DNS 伺服器，網域從未解析；靜態設定只有網域 |
 
-## 時效：證據多久會消失
+## 證據的保留時效
 
 | 證據 | 保留情況 |
 |---|---|
 | DNS 快取 | 重新開機就清掉 |
-| DNS Client/Operational | 預設關閉，事發當時通常沒有。建議事先開啟並調大：`wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520`（排查工具的監看模式也會這樣做）；恢復預設：`/e:false /ms:1052672` |
+| DNS Client/Operational | 預設關閉，事發當時通常沒有。建議事先開啟並調大記錄上限：`wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520`（nezumitori 的監看模式也會這樣做）；恢復預設用 `/e:false /ms:1052672` |
 | Security、Sysmon、Defender、TaskScheduler 記錄 | 會被新事件覆蓋，感染太久以前的痕跡可能已經消失 |
 | 防火牆、DNS 伺服器、Proxy 記錄 | 要確認事發當時有沒有連到 C2，通常只能靠這些 |

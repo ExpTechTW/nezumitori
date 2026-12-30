@@ -9,28 +9,28 @@ const items = [
 		tone: 'primary',
 		icon: 'user',
 		title: '作者',
-		text: '我是 whes1015。身邊有人的電腦中了這隻木馬，所以做了這個工具。我還在上課，會利用課餘時間盡全力維護。',
+		text: '我是 whes1015。身邊有人的電腦中了這隻木馬，所以做了這個工具，之後會利用課餘時間持續維護。',
 		link: { href: '/nezumitori/about/', label: '關於作者' },
 	},
 	{
 		tone: 'green',
 		icon: 'code',
 		title: '免費、開源',
-		text: '原始碼全部公開（AGPL-3.0），任何人都能檢查工具做了什麼。不收費、不需要連網，也不會上傳任何資料。',
-		link: { href: 'https://github.com/ExpTechTW/nezumitori', label: 'GitHub 原始碼' },
+		text: '原始碼以 AGPL-3.0 公開，任何人都能檢查程式做了什麼。工具免費、不用連網，也不會上傳任何資料。',
+		link: { href: 'https://github.com/ExpTechTW/nezumitori', label: '查看原始碼' },
 	},
 	{
 		tone: 'amber',
 		icon: 'alert',
 		title: '免責聲明',
-		text: '只針對 server_rs 這一隻木馬，沒找到不代表電腦安全。清除會修改系統設定，請只在你有權管理的電腦上使用，風險自負。',
+		text: '工具只認得 server_rs，沒找到不代表電腦安全。清除會修改系統設定，請只在你有權管理的電腦上使用，風險由你自行承擔。',
 		link: { href: '/nezumitori/about/#免責聲明', label: '完整聲明' },
 	},
 	{
 		tone: 'blue',
 		icon: 'mail',
 		title: '收集新樣本',
-		text: '收到類似的可疑檔案，請寄到 <a href="mailto:whes1015@gmail.com">whes1015@gmail.com</a>：壓成加密 ZIP（密碼 <code>infected</code>），放雲端硬碟後寄連結。',
+		text: '收到類似的可疑檔案，歡迎寄到 <a href="mailto:whes1015@gmail.com">whes1015@gmail.com</a>。請先壓成加密 ZIP（密碼 <code>infected</code>）並放上雲端硬碟，再寄連結給我。',
 		link: { href: '/nezumitori/guide/contact/', label: '寄送方式' },
 	},
 ];
@@ -56,7 +56,6 @@ const paths: Record<string, string> = {
 				<p class="nz-intro__text" set:html={it.text} />
 				<a class="nz-intro__link" href={it.link.href}>
 					{it.link.label}
-					<span aria-hidden="true">→</span>
 				</a>
 			</div>
 		))
@@ -151,10 +150,6 @@ const paths: Record<string, string> = {
 
 	.nz-intro__link:hover {
 		text-decoration: underline;
-	}
-
-	.nz-intro__link span {
-		margin-left: 0.3rem;
 	}
 
 	.nz-intro__text :global(a) {

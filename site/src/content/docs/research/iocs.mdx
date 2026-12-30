@@ -7,15 +7,15 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-結論：搜尋時以「穩定」的特徵為主：安裝資料夾 `C:\ProgramData\Microsoft OneDrive\setup\`、兩個空格的排程工作名稱、Defender 被改的那組設定、注入工作排程器後開出的 svchost 外殼、Rainmeter 側載、TCP 8443。誘餌檔名、排程工作資料夾、C2 網域已知會變，只能當輔助。
+搜尋時以「穩定」的特徵為主，包括安裝資料夾 `C:\ProgramData\Microsoft OneDrive\setup\`、兩個空格的排程工作名稱、Defender 被改的那組設定、注入工作排程器後開出的 svchost 外殼、Rainmeter 側載與 TCP 8443。誘餌檔名、排程工作資料夾、C2 網域已知會變，只能當輔助。
 
-本頁的網域都已去活化（`[.]`）。下載檔、規則與查詢裡是原始值。
+本頁的網域都已去活化（`[.]`），下載檔、規則與查詢裡則是原始值。
 
 ## 下載
 
 | 檔案 | 內容 |
 |---|---|
-| [`server_rs-iocs.csv`](/nezumitori/iocs/server_rs-iocs.csv) | 機器可讀的指標，UTF-8（無 BOM）。用 Excel 開啟請以「資料 → 從文字/CSV」匯入，避免中文亂碼 |
+| [`server_rs-iocs.csv`](/nezumitori/iocs/server_rs-iocs.csv) | 機器可讀的指標，UTF-8（無 BOM）。用 Excel 開啟時，請用「資料 → 從文字/CSV」匯入，避免中文亂碼 |
 | [`server_rs-iocs.json`](/nezumitori/iocs/server_rs-iocs.json) | 同上，JSON 陣列 |
 | Sigma 規則 | 14 條，每條一個檔案，清單與說明見[偵測與獵捕](/nezumitori/research/detection/) |
 
@@ -24,10 +24,10 @@ import { Aside } from '@astrojs/starlight/components';
 | 欄位 | 意思 |
 |---|---|
 | `type` | 指標類型，例如 `sha256`、`directory`、`scheduled_task_name`、`registry_value`、`domain`、`port`、`event` |
-| `value` | 原始值，**沒有去活化**。匯入會自動產生連結的工具前請注意 |
+| `value` | 原始值，**沒有去活化**，匯入會自動產生連結的工具前要注意 |
 | `description` | 說明（繁體中文） |
 | `stability` | `stable` 或 `variable`，定義見下一節 |
-| `source` | `lab`、`static`、`real-case`、`public-alert`；有多個來源時以 `;` 分隔 |
+| `source` | `lab`、`static`、`real-case`、`public-alert`；有多個來源時用 `;` 分隔 |
 | `first_seen` | 本研究第一次看到的日期 |
 
 `value` 裡的 `<n>`、`*`、`<非系統程式>` 是說明用的佔位符，不是字面值。
@@ -37,10 +37,10 @@ import { Aside } from '@astrojs/starlight/components';
 | 標示 | 意思 |
 |---|---|
 | 實驗室（`lab`） | 2026-12-29 在隔離 VM 引爆樣本（run1）或之後的工具測試裡實際看到，見[動態分析](/nezumitori/research/dynamic/) |
-| 靜態（`static`） | 靜態分析的結果，見[樣本](/nezumitori/research/samples/)、[載入器](/nezumitori/research/loader/)、[木馬本體](/nezumitori/research/payload/) |
+| 靜態（`static`） | 靜態分析的結果，見[樣本清單](/nezumitori/research/samples/)、[載入器](/nezumitori/research/loader/)、[木馬本體](/nezumitori/research/payload/) |
 | 實際案例（`real-case`） | 一台實際感染的電腦，誘餌是另一批的「2026年第二期違規違紀人員…」 |
 | 公開警示（`public-alert`） | 同一批木馬的公開釣魚警示（誘餌「稅務審查通告」） |
-| 穩定（`stable`） | 實驗室紀錄列為不變的特徵，或已在兩批以上看到相同 |
+| 穩定（`stable`） | 實驗室紀錄列為不變的特徵，或已經在兩批以上看到相同的值 |
 | 會變（`variable`） | 已知會變，或只在一批看過、還不能確定 |
 
 ## 已知的三批
@@ -67,37 +67,37 @@ import { Aside } from '@astrojs/starlight/components';
 | `Rainmeter.bin`（shellcode 載入器加壓縮的木馬本體） | 561,866 | `2627639e2b3df1fefb034f52038c9fcdcb200a1f3c1e8231027254c39020f8a1` | 實驗室、靜態 | 會變 |
 | `Server64.dll`（最終木馬，只存在記憶體；靜態解壓的原始位元組） | 696,320 | `e6d202882da592365fa7fcd3eb837034a739ccefc12026cd9f2250d4b1e6b6c7` | 靜態 | 會變 |
 
-判讀注意：
+判讀時要注意：
 
-- **誘餌 exe 的雜湊不能單獨封鎖**：它是未經修改的合法程式，正常安裝在 `Program Files\Rainmeter` 的 `SkinInstaller.exe` 雜湊相同。要搭配位置判斷：從光碟機代號、下載資料夾、暫存資料夾或 `C:\ProgramData\Microsoft OneDrive\setup\` 執行才可疑。
-- `Rainmeter.bin` 標成「會變」：C2 設定內嵌在它解出的 payload 裡，換了 C2 網域的批次，這個檔案的雜湊應會不同（推論，尚未取得其他批次的檔案確認）。
-- `Server64.dll` 的雜湊是靜態解壓後、`MZ`／`PE` 簽名仍被抹除的原始位元組。記憶體中重定位後的映像雜湊不同，只能用來比對靜態解壓結果。
+- **誘餌 exe 的雜湊不能單獨封鎖**，因為它是未經修改的合法程式，和正常安裝在 `Program Files\Rainmeter` 的 `SkinInstaller.exe` 雜湊相同。要搭配位置判斷，從光碟機代號、下載資料夾、暫存資料夾或 `C:\ProgramData\Microsoft OneDrive\setup\` 執行才可疑。
+- `Rainmeter.bin` 標成「會變」，是因為 C2 設定內嵌在它解出的 payload 裡，換了 C2 網域的批次，這個檔案的雜湊應該會不同（推論，還沒取得其他批次的檔案確認）。
+- `Server64.dll` 的雜湊是用靜態解壓後、`MZ`／`PE` 簽名仍被抹除的原始位元組算出來的。記憶體中重定位後的映像雜湊不同，所以這個雜湊只能用來比對靜態解壓的結果。
 - 鍵盤側錄檔 `<exe 主檔名>.hlp` 的內容隨按鍵變動，雜湊不能當 IOC。
 
 ## 資料夾與檔案位置
 
 | 指標 | 說明 | 來源 | 穩定度 |
 |---|---|---|---|
-| `C:\ProgramData\Microsoft OneDrive\setup\` | 安裝資料夾。OneDrive 本來就會建立，正常只有 `refcount.ini`；出現 `.exe`、`.dll`、`.bin`、`.hlp` 即可疑 | 實驗室、靜態、實際案例、公開警示 | 穩定 |
+| `C:\ProgramData\Microsoft OneDrive\setup\` | 安裝資料夾。OneDrive 本來就會建立，正常只有 `refcount.ini`；出現 `.exe`、`.dll`、`.bin`、`.hlp` 就可疑 | 實驗室、靜態、實際案例、公開警示 | 穩定 |
 | `C:\ProgramData\Microsoft OneDrive\setup\Rainmeter.dll` | 從光碟複製過來，帶唯讀屬性 | 實驗室、實際案例 | 穩定 |
 | `C:\ProgramData\Microsoft OneDrive\setup\Rainmeter.bin` | 同上 | 實驗室 | 穩定 |
-| `C:\ProgramData\Microsoft OneDrive\setup\<誘餌>.exe` | 實驗室為 `PRJ01S002006proc.exe`，排程工作執行的就是它 | 實驗室 | 檔名會變 |
-| `C:\ProgramData\Microsoft OneDrive\setup\<誘餌主檔名>.hlp` | 鍵盤側錄檔。開頭 `FF FE`，之後每兩個位元組的第二個幾乎都是 `0x62`（UTF-16LE 文字逐位元組 XOR `0x62`）。可能含密碼，請當機密處理 | 實驗室 | 穩定 |
+| `C:\ProgramData\Microsoft OneDrive\setup\<誘餌>.exe` | 實驗室是 `PRJ01S002006proc.exe`，排程工作執行的就是它 | 實驗室 | 檔名會變 |
+| `C:\ProgramData\Microsoft OneDrive\setup\<誘餌主檔名>.hlp` | 鍵盤側錄檔。開頭 `FF FE`，之後每兩個位元組的第二個幾乎都是 `0x62`（UTF-16LE 文字逐位元組 XOR `0x62`）。可能含有密碼，要當成機密處理 | 實驗室 | 穩定 |
 | Rainmeter 安裝目錄以外的 `Rainmeter.dll`，旁邊有 `Rainmeter.bin` | 側載組合；在光碟、隨身碟上代表收到過附件 | 實驗室、靜態 | 穩定 |
 
 ## 排程工作
 
 | 指標 | 說明 | 來源 | 穩定度 |
 |---|---|---|---|
-| 工作名稱 `Google  Chrome App Help Viewer` | Google 與 Chrome 之間有**兩個空格**。比對時不要限定資料夾；排查工具用 `(?i)Google\s+Chrome\s+App\s+Help\s+Viewer` | 實驗室、靜態、實際案例、公開警示 | 穩定 |
+| 工作名稱 `Google  Chrome App Help Viewer` | Google 與 Chrome 之間有**兩個空格**。比對時不要限定資料夾；nezumitori 用 `(?i)Google\s+Chrome\s+App\s+Help\s+Viewer` | 實驗室、靜態、實際案例、公開警示 | 穩定 |
 | `\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer` | 實驗室樣本的完整路徑 | 實驗室 | 會變 |
 | `\Microsoft\Windows\USB\Google  Chrome App Help Viewer` | 實際感染電腦的完整路徑 | 實際案例 | 會變 |
 | `C:\Windows\System32\Tasks\Microsoft\Windows\<資料夾>\Google  Chrome App Help Viewer` | 工作定義檔（實驗室在 `DeviceDirectoryClient` 底下） | 實驗室 | 資料夾會變 |
-| `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\<資料夾>\Google  Chrome App Help Viewer` | 工作排程器為每個工作建立的登錄機碼。排查工具的 C4 檢查這裡 | Windows 機制 | 資料夾會變 |
+| `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\<資料夾>\Google  Chrome App Help Viewer` | 工作排程器為每個工作建立的登錄機碼，nezumitori 的 C4 檢查這裡 | Windows 機制 | 資料夾會變 |
 | 工作設定 | `BootTrigger`、`S-1-5-18`、`HighestAvailable`、`Hidden=true`、`MultipleInstancesPolicy=IgnoreNew`、執行上限 72 小時、作者 `SYSTEM`；建立後立刻執行一次 | 實驗室 | 會變（只看過一批） |
 
 <Aside type="note" title="被隱藏的工作">
-有些木馬會刪掉工作在 TaskCache 裡的安全描述元，讓工作清單看不到，但登錄的 `Tree` 機碼與 `System32\Tasks` 工作檔仍在。server_rs 的實驗室樣本**沒有**這樣做：它的工作只設了 `Hidden=true`，工作排程器 COM 介面以「含隱藏工作」列舉時看得到，排查工具的 C4、C5 在測試裡從未觸發。這兩項是防範性檢查，見[工具判斷邏輯](/nezumitori/research/tool-logic/)。
+有些木馬會刪掉工作在 TaskCache 裡的安全描述元，讓工作清單看不到它，但登錄的 `Tree` 機碼與 `System32\Tasks` 工作檔還在。server_rs 的實驗室樣本**沒有**這樣做，它的工作只設了 `Hidden=true`，透過工作排程器 COM 介面以「含隱藏工作」列舉時看得到，nezumitori 的 C4、C5 在測試裡也從未觸發。這兩項是預防性的檢查，見[工具判斷邏輯](/nezumitori/research/tool-logic/)。
 </Aside>
 
 ## 登錄與 Defender 設定
@@ -105,13 +105,13 @@ import { Aside } from '@astrojs/starlight/components';
 | 指標 | 說明 | 來源 | 穩定度 |
 |---|---|---|---|
 | `ExclusionPath` = `C:\ProgramData` | 排除整個 ProgramData。**只有剛好等於** `C:\ProgramData`（可帶結尾反斜線）才是木馬的做法；排除底下的子資料夾可能是正常軟體加的 | 實驗室 | 穩定 |
-| `Low`／`Moderate`／`High`／`Severe`／`UnknownThreatDefaultAction` = 6 | 五個都改成 6（Allow）；乾淨系統是 0（未設定）。排查工具也把 9（不處理）視為同類，但實驗室沒看過 9 | 實驗室 | 穩定 |
+| `Low`／`Moderate`／`High`／`Severe`／`UnknownThreatDefaultAction` = 6 | 五個都改成 6（Allow）；乾淨系統是 0（未設定）。nezumitori 也把 9（不處理）視為同類，但實驗室沒看過 9 | 實驗室 | 穩定 |
 | `UILockdown` = True | 鎖住 Defender 介面 | 實驗室 | 穩定 |
-| `HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths` 值 `C:\ProgramData` = 0 | 上面第一項的登錄面 | 實驗室 | 穩定 |
+| `HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths` 值 `C:\ProgramData` = 0 | 上面第一項對應的登錄值 | 實驗室 | 穩定 |
 | `HKLM\SOFTWARE\Microsoft\Windows Defender\Threats\ThreatSeverityDefaultAction` 值 `<n>` = 6 | 每個嚴重度一個值 | 實驗室 | 穩定 |
 | `HKLM\SOFTWARE\Microsoft\Windows Defender\UX Configuration` 值 `UILockdown` = 1 | 介面鎖定 | 實驗室 | 穩定 |
 
-實驗室裡這些登錄值是 MsMpEng 寫入的，因為改動是經 WMI `MSFT_MpPreference` 交給 Defender。同時被寫入但值沒變的有 `DisableRealtimeMonitoring`、`DisableBehaviorMonitoring`、`DisableIOAVProtection`、`DisableScriptScanning`、`SpyNetReporting`、`SubmitSamplesConsent`。實驗室裡沒有新增 Run 鍵、服務、Winlogon 或 IFEO 等持久化登錄。
+實驗室裡這些登錄值是 MsMpEng 寫入的，因為改動是透過 WMI `MSFT_MpPreference` 交給 Defender 處理。同時被寫入、但值沒有改變的還有 `DisableRealtimeMonitoring`、`DisableBehaviorMonitoring`、`DisableIOAVProtection`、`DisableScriptScanning`、`SpyNetReporting`、`SubmitSamplesConsent`。實驗室裡沒有新增 Run 鍵、服務、Winlogon 或 IFEO 等持久化登錄。
 
 ## 程序與行為
 
@@ -128,13 +128,13 @@ import { Aside } from '@astrojs/starlight/components';
 
 | 指標 | 說明 | 來源 | 穩定度 |
 |---|---|---|---|
-| `laoshu168[.]shop` | 實驗室樣本的 C2。內嵌設定的 4 組端點都是它；Sysmon 看到木馬外殼查詢。請一併比對子網域 | 實驗室、靜態 | 會變 |
-| `pakihjaknmcbag[.]cn` | 同一批木馬公開警示寫的 C2。請一併比對子網域 | 公開警示 | 會變 |
-| `wss://laoshu168[.]shop:8443/` | 完整端點：WebSocket over 自製 TLS 1.3；握手不送 `User-Agent`，路徑 `/` | 靜態 | 會變 |
+| `laoshu168[.]shop` | 實驗室樣本的 C2。內嵌設定的 4 組端點都是它，Sysmon 也記到木馬外殼查詢它。比對時請一併涵蓋子網域 | 實驗室、靜態 | 會變 |
+| `pakihjaknmcbag[.]cn` | 同一批木馬的公開警示寫的 C2。比對時請一併涵蓋子網域 | 公開警示 | 會變 |
+| `wss://laoshu168[.]shop:8443/` | 完整端點，WebSocket over 自製 TLS 1.3；握手不送 `User-Agent`，路徑 `/` | 靜態 | 會變 |
 | TCP 8443 | 兩批 C2 都是 8443。實驗室完全隔離，沒有實際看到 TCP 連線 | 靜態、公開警示 | 穩定 |
 | 環境變數 `SERVER_RS_ENDPOINT` | 可覆寫 C2 端點 | 靜態 | 會變 |
 
-沒有 IP 位址類的 IOC：實驗室沒有 DNS 伺服器，網域從未解析；靜態設定只有網域。
+本頁沒有 IP 位址類的 IOC，因為實驗室沒有 DNS 伺服器，網域從未解析，靜態設定裡也只有網域。
 
 ## 誘餌檔名
 
@@ -145,17 +145,17 @@ import { Aside } from '@astrojs/starlight/components';
 | 「2026年第二期違規違紀人員…」 | 實際感染電腦的附件主題，完整檔名未確認 | 實際案例 |
 | 「稅務審查通告」 | 公開警示的附件主題，完整檔名與副檔名未確認 | 公開警示 |
 
-排查工具的 B5 用關鍵字「稽查名單」「違規違紀」「請在電腦端查閱」「稅務審查通告」，只看 `.zip`、`.img`、`.iso`、`.rar`、`.7z`。刻意不用較短的「稅務審查」，因為符合的檔案會被隔離，太短會誤傷正常的稅務資料。
+nezumitori 的 B5 用關鍵字「稽查名單」「違規違紀」「請在電腦端查閱」「稅務審查通告」，只檢查 `.zip`、`.img`、`.iso`、`.rar`、`.7z`。刻意不用較短的「稅務審查」，因為符合的檔案會被隔離，關鍵字太短會誤傷正常的稅務資料。
 
 ## 事件記錄
 
 | 記錄 | 事件 ID | 要找什麼 | 來源 |
 |---|---|---|---|
-| Security | 4698、4699、4702 | `TaskName` 結尾是 `\Google  Chrome App Help Viewer`，或 `TaskContent` 含安裝資料夾。需要稽核「其他物件存取事件」 | 實驗室（4698） |
+| Security | 4698、4699、4702 | `TaskName` 結尾是 `\Google  Chrome App Help Viewer`，或 `TaskContent` 含安裝資料夾。需要開啟「其他物件存取事件」稽核 | 實驗室（4698） |
 | Microsoft-Windows-TaskScheduler/Operational | 106、129、200（清除時另有 141） | 同一個工作的註冊、啟動程序、執行動作、刪除 | 實驗室 |
 | Microsoft-Windows-Windows Defender/Operational | 5007 | New Value 符合上方三種形式；實驗室在同一秒內出現 7 筆 | 實驗室 |
 | Security | 4688 | 從安裝資料夾啟動的程序；父程序是 `Taskmgr.exe`、映像不在 `C:\Windows\` 的程序。需要開啟程序建立稽核 | 實驗室 |
-| Security | 4611 | UAC 繞過時記下兩筆（ConsentUI）。單獨沒有鑑別力 | 實驗室 |
+| Security | 4611 | UAC 繞過時記下兩筆（ConsentUI），單獨看沒有鑑別力 | 實驗室 |
 | Microsoft-Windows-Sysmon/Operational | 1 | 上述程序鏈；`svchost.exe -k netsvcs` 的父程序是工作排程器 svchost | 實驗室 |
 | Microsoft-Windows-Sysmon/Operational | 7 | Rainmeter 安裝目錄以外載入未簽章的 `Rainmeter.dll` | 實驗室 |
 | Microsoft-Windows-Sysmon/Operational | 8 | 安裝資料夾的 exe 對 svchost 建立遠端執行緒 | 實驗室 |
@@ -170,7 +170,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 靜態特徵
 
-這些來自靜態分析，可用於檔案或記憶體掃描。細節見[載入器](/nezumitori/research/loader/)與[木馬本體](/nezumitori/research/payload/)。
+以下特徵來自靜態分析，可以用在檔案或記憶體掃描，細節見[載入器](/nezumitori/research/loader/)與[木馬本體](/nezumitori/research/payload/)。
 
 | 指標 | 值 |
 |---|---|
@@ -178,20 +178,20 @@ import { Aside } from '@astrojs/starlight/components';
 | `Server64.dll` 的 imphash（補回 PE 簽名後計算） | `16c0470f59854ebb5413807bd55046ac` |
 | `Rainmeter.dll` 匯出表名稱 | `rustdll.dll`，另有 `run`（序號 8）、`NvSmartMaxNotifyAppHWND`、`vkEnumerateInstanceVersion`、`CreateMpayWebviewSupport` 等冒用其他軟體的匯出 |
 | `Rainmeter.bin` 的 API 雜湊常數（ROR13） | `0x06BE59B3`、`0xEFD09C4D`、`0x1A150489`、`0xF8B7108D`、`0x88F6B891`、`0x4B3153E0` |
-| payload 標記 | `FE FA ?? ?? ?? ?? ?? FF`，8 個位元組總和為 `0x708`（本樣本 `FE FA 54 FF FF C7 F8 FF`） |
+| payload 標記 | `FE FA ?? ?? ?? ?? ?? FF`，8 個位元組總和是 `0x708`（本樣本 `FE FA 54 FF FF C7 F8 FF`） |
 | 記憶體中的最終木馬 | 私有可執行記憶體區段，沒有 `MZ`／`PE` 簽名，但 `e_lfanew`（`0x110`）指向有效的 COFF 標頭（Machine `0x8664`） |
 
 ## 未確認的項目
 
 | 項目 | 狀態 |
 |---|---|
-| 互斥鎖名稱 | 未確認：執行期動態組成，靜態分析無法取得 |
-| `cp.cfg`、`cp.cfg.bak` | 未確認：靜態分析看到字串，推論是本機設定檔；實驗室的安裝資料夾裡沒有出現 |
-| `tdata_*.rar` | 未確認：靜態分析推論的 Telegram 工作階段竊取產物；實驗室 VM 沒裝 Telegram |
-| 同名的 Windows 服務 | 未確認：靜態分析認為工作名稱也可能用於服務；實驗室只看到排程工作 |
+| 互斥鎖名稱 | 未確認，執行期才動態組成，靜態分析無法取得 |
+| `cp.cfg`、`cp.cfg.bak` | 未確認，靜態分析看到字串，推論是本機設定檔；實驗室的安裝資料夾裡沒有出現 |
+| `tdata_*.rar` | 未確認，靜態分析推論是 Telegram 工作階段竊取的產物；實驗室 VM 沒裝 Telegram |
+| 同名的 Windows 服務 | 未確認，靜態分析認為工作名稱也可能用在服務；實驗室只看到排程工作 |
 | 公開警示那批的雜湊、工作資料夾、誘餌 exe 檔名 | 未確認 |
 
-## 不是 IOC 的東西
+## 不屬於 IOC 的項目
 
 | 項目 | 原因 |
 |---|---|
@@ -199,4 +199,4 @@ import { Aside } from '@astrojs/starlight/components';
 | 只看誘餌 exe 的雜湊 | 合法的 Rainmeter 程式，正常安裝也是這個雜湊 |
 | 鍵盤側錄檔的雜湊 | 每次不同 |
 | 每使用者服務（例如 `CDPUserSvc_4ae7d`） | Windows 每次登入都會換後綴，與基準比對時會冒出來，屬於雜訊 |
-| Defender 排除 `C:\ProgramData\` 底下的子資料夾 | 一台實際感染的電腦上，某套正常的商用軟體就排除了這樣的子資料夾，舊版排查工具的 F3 因此誤報 |
+| Defender 排除 `C:\ProgramData\` 底下的子資料夾 | 一台實際感染的電腦上，某套正常的商用軟體就排除了這樣的子資料夾，本工具舊版的 F3 因此誤報 |

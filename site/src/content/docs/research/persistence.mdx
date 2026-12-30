@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-server_rs 只用一個排程工作常駐，沒有新增 Run 鍵、服務、WMI 訂閱或帳號。它先以 UAC 繞過取得高權限，把檔案藏進 OneDrive 本來就有的資料夾，建立一個藏在 Windows 內建工作資料夾裡、名稱中間有兩個空格的隱藏工作，再以 SYSTEM 注入工作排程器服務，並透過 WMI 讓 Defender 排除整個 `C:\ProgramData`、對所有威脅一律放行。
+server_rs 只靠一個排程工作常駐，沒有新增 Run 鍵、服務、WMI 訂閱或帳號。木馬先以 UAC 繞過取得高權限，把檔案藏進 OneDrive 本來就有的資料夾，在 Windows 內建的工作資料夾裡建立名稱中間有兩個空格的隱藏工作，再以 SYSTEM 注入工作排程器服務，並透過 WMI 讓 Defender 排除整個 `C:\ProgramData`、對所有威脅一律放行。
 
 本頁的時間與 PID 來自隔離實驗室的第一次引爆（UTC+8），完整時間軸見[感染鏈](/nezumitori/research/infection-chain/)。
 
@@ -31,11 +31,11 @@ server_rs 只用一個排程工作常駐，沒有新增 Run 鍵、服務、WMI �
 | 23:45:10.604 | Medium 權限的樣本（6332）開出 `winver.exe`，1 毫秒後就結束 |
 | 23:45:10.657 | AppInfo 服務啟動 `consent.exe`；Security 記錄兩筆 4611（ConsentUI） |
 | 23:45:11.016 | 開出 `taskmgr.exe`，權限 High（自動提權程式），沒有視窗 |
-| 23:45:11.028 | 6332 取得 High 權限 taskmgr 的控制代碼，`GrantedAccess 0x12367b`。Medium 程序正常情況拿不到 High 程序的這種控制代碼 |
+| 23:45:11.028 | 6332 取得 High 權限 taskmgr 的控制代碼，`GrantedAccess 0x12367b`。Medium 程序平常拿不到 High 程序的這種控制代碼 |
 | 23:45:11.042 | 以 taskmgr 為父程序開出 `E:\prj01s002006proc.exe`（6544），權限 High，繼承 taskmgr 的提權權杖 |
 | 23:45:11.044 | 6332 結束 |
 
-研判為 debug object 手法：先開一個帶 debug 旗標的 `winver.exe` 取得 debug object 後立刻結束，再透過 AppInfo 啟動自動提權的 `taskmgr.exe`，從 debug 事件拿到它的完整控制代碼，最後指定 taskmgr 為父程序開出高權限的自己。行為與公開的 UACMe 第 59 號手法一致，也和靜態分析看到的 AppInfo RPC 介面吻合：
+研判這是 debug object 手法。樣本先開出帶 debug 旗標的 `winver.exe` 以取得 debug object，winver 隨即結束；再透過 AppInfo 啟動自動提權的 `taskmgr.exe`，從 debug 事件拿到 taskmgr 的完整控制代碼，最後指定 taskmgr 為父程序，開出高權限的自己。這個行為與公開的 UACMe 第 59 號手法一致，也和靜態分析看到的 AppInfo RPC 介面吻合：
 
 | 靜態證據 | 內容 |
 |---|---|
@@ -46,7 +46,7 @@ server_rs 只用一個排程工作常駐，沒有新增 Run 鍵、服務、WMI �
 
 之後 taskmgr 被藏起來執行。外殼 svchost（6700）在 23:45:12.735～23:47:24.027 以 `0x1f3fff`（完全控制）開啟 taskmgr 共 130 次，呼叫堆疊為 `UNKNOWN`；taskmgr 在 23:47:24.496 結束，研判是被木馬結束。
 
-可偵測的程序鏈：非系統程式 → `winver.exe`（立刻結束）→ `taskmgr.exe`（High）→ 由 taskmgr 開出非系統程式。
+可偵測的程序鏈依序是非系統程式、立刻結束的 `winver.exe`、High 權限的 `taskmgr.exe`，最後由 taskmgr 開出非系統程式。
 
 ## 安裝資料夾
 
@@ -56,20 +56,20 @@ C:\ProgramData\Microsoft OneDrive\setup\
 
 | 項目 | 內容 |
 |---|---|
-| 為什麼是這裡 | OneDrive 本來就會建立這個資料夾，混在正常資料夾裡 |
+| 選這裡的原因 | OneDrive 本來就會建立這個資料夾，混在正常資料夾裡 |
 | 正常內容 | 只有 `refcount.ini`（25 bytes，內容 `[installer] refcount=1`），Windows 安裝時由 OneDrive 寫入 |
 | 木馬放入的檔案 | 誘餌 exe（實驗中 `PRJ01S002006proc.exe`）、`Rainmeter.dll`、`Rainmeter.bin`，之後是側錄檔 `<exe 主檔名>.hlp` |
 | 檔案屬性 | 從光碟複製的 exe、dll、bin 帶唯讀屬性；側錄檔沒有 |
 | 時間戳 | 複製時保留原始修改時間（實驗樣本為 2026-12-16 12:58:17 UTC，與 ISO 目錄紀錄相同） |
-| 誰寫入 | UAC 繞過後的高權限副本（6544），23:45:11.106～.137 |
+| 寫入者 | UAC 繞過後的高權限副本（6544），23:45:11.106～.137 |
 
-清除時只刪樣本的檔案，不要整個資料夾刪掉。
+清除時只刪樣本的檔案，不要把整個資料夾刪掉。
 
 ## 排程工作
 
 ### 名稱
 
-名稱中間是**兩個空格**（`Google` 與 `Chrome` 之間）。精確比對單一空格的 `Google Chrome App Help Viewer` 找不到它。
+名稱在 `Google` 與 `Chrome` 之間有**兩個空格**，用單一空格的 `Google Chrome App Help Viewer` 精確比對會找不到。
 
 ```text
 Google  Chrome App Help Viewer
@@ -93,7 +93,7 @@ Google  Chrome App Help Viewer
 | 實際感染電腦（第 2 批） | `\Microsoft\Windows\USB\` |
 | 公開警示（第 3 批） | 未確認 |
 
-兩個資料夾都是 Windows 內建工作使用的資料夾。資料夾會變，名稱不變，所以搜尋時不要限定資料夾。
+兩個都是 Windows 內建工作使用的資料夾。資料夾會變、名稱不變，所以搜尋時不要限定資料夾。
 
 工作定義存放在兩處：
 
@@ -110,15 +110,15 @@ Google  Chrome App Help Viewer
 | 執行身分 | `S-1-5-18`（SYSTEM） | 以 SYSTEM 執行 |
 | 執行層級 | `HighestAvailable` | 最高權限 |
 | `Hidden` | `true` | 工作排程器介面預設不顯示 |
-| `MultipleInstancesPolicy` | `IgnoreNew` | 已在執行時不再開新的執行個體 |
+| `MultipleInstancesPolicy` | `IgnoreNew` | 工作已在執行時，忽略新的啟動要求 |
 | 執行時間上限 | 72 小時 | |
 | 作者欄位 | `SYSTEM` | 看起來像系統建立的工作 |
 | 動作 | 執行安裝資料夾裡的誘餌 exe（實驗中 `C:\ProgramData\Microsoft OneDrive\setup\PRJ01S002006proc.exe`） | |
 
-建立與執行：
+工作的建立與執行過程如下：
 
-- 23:45:11.254 由高權限副本（6544）建立。Security 4698 的建立者是登入的使用者帳號，ClientProcessId 為 6544。
-- 建立後立刻執行：23:45:11.279，工作排程器服務（svchost 1204，`-k netsvcs -p -s Schedule`）以 SYSTEM 在 session 0 執行安裝資料夾裡的 exe（6584）。
+- 工作在 23:45:11.254 由高權限副本（6544）建立，Security 4698 記錄的建立者是登入的使用者帳號，ClientProcessId 為 6544。
+- 建立後立刻執行，23:45:11.279 工作排程器服務（svchost 1204，`-k netsvcs -p -s Schedule`）以 SYSTEM 在 session 0 執行安裝資料夾裡的 exe（6584）。
 
 ### 隱藏手法
 
@@ -128,7 +128,7 @@ Google  Chrome App Help Viewer
 | `Hidden=true` | 工作排程器介面預設不顯示 | 觀察到 |
 | 作者欄位寫 `SYSTEM` | 看起來像系統工作 | 觀察到 |
 | 名稱用兩個空格、冒用 Google Chrome | 像正常軟體，又躲過精確字串搜尋 | 觀察到 |
-| 從工作清單中完全移除，只留在 TaskCache 或工作檔 | 列舉工作時看不到 | **沒有觀察到**。排查工具專門檢查這種情況的 C4、C5 在實驗中沒有命中，但仍建議同時檢查 TaskCache 與 `System32\Tasks` |
+| 從工作清單中完全移除，只留在 TaskCache 或工作檔 | 列舉工作時看不到 | **沒有觀察到**。nezumitori 專門檢查這種情況的 C4、C5 在實驗中沒有命中，但仍建議同時檢查 TaskCache 與 `System32\Tasks` |
 
 ### 事件記錄
 
@@ -138,12 +138,12 @@ Google  Chrome App Help Viewer
 | Microsoft-Windows-TaskScheduler/Operational | 106、129、200；清除時另有 141 | 106、129、200 |
 
 <Aside type="caution">
-實驗 VM 事先開啟了 TaskScheduler Operational 記錄與「其他物件存取事件」稽核。預設設定的電腦不一定有這些事件。
+實驗 VM 事先開啟了 TaskScheduler Operational 記錄與「其他物件存取事件」稽核，維持預設設定的電腦不一定有這些事件。
 </Aside>
 
 ## Defender 竄改
 
-被注入的工作排程器服務在 23:45:11.593 透過 WMI 查詢 `ROOT\Microsoft\Windows\Defender : SELECT * FROM MSFT_MpPreference`，23:45:12.140～.142 由 MsMpEng 寫入新設定。
+被注入的工作排程器服務在 23:45:11.593 透過 WMI 查詢 `ROOT\Microsoft\Windows\Defender : SELECT * FROM MSFT_MpPreference`，接著 MsMpEng 在 23:45:12.140～.142 寫入新設定。
 
 | 設定 | 引爆前 | 引爆後 | 影響 |
 |---|---|---|---|
@@ -167,11 +167,11 @@ Google  Chrome App Help Viewer
 | payload 字串 | `ExclusionPath`、`windef apply failed: ` |
 
 - 排除的是**整個** `C:\ProgramData`，不是安裝資料夾。正常軟體排除 `C:\ProgramData\` 底下的子資料夾很常見，偵測時要區分。
-- 靜態分析原本描述為「以 WMI 關閉 Defender 多項防護」。實驗結果是即時防護沒有被關閉，實際改變的只有上表的排除、威脅預設動作與介面鎖定。
-- 實驗 VM 的竄改防護（Tamper Protection）是關閉的。開啟後能不能擋下這些變更，未確認。
+- 靜態分析原本描述為「以 WMI 關閉 Defender 多項防護」，但實驗中即時防護沒有被關閉，實際改變的只有上表的排除、威脅預設動作與介面鎖定。
+- 實驗 VM 的竄改防護（Tamper Protection）是關閉的，開啟後能不能擋下這些變更仍未確認。
 
 <Aside type="note" title="恢復威脅預設動作">
-`Set-MpPreference` 不接受 0；`Remove-MpPreference` 會把值變成 1（清除），不是 0。實驗中只有直接呼叫 WMI `MSFT_MpPreference.Set`、參數傳位元組型別的 0，才回到 0（未設定）。這個方法的回傳物件沒有 `ReturnValue`，要用 `Get-MpPreference` 讀回確認。見[清除](/nezumitori/research/remediation/)。
+`Set-MpPreference` 不接受 0，`Remove-MpPreference` 則會把值變成 1（清除），不是 0。實驗中只有直接呼叫 WMI `MSFT_MpPreference.Set`，並把參數以位元組型別傳 0，值才會回到 0（未設定）。這個方法的回傳物件沒有 `ReturnValue`，要用 `Get-MpPreference` 讀回確認，細節見[清除](/nezumitori/research/remediation/)。
 </Aside>
 
 ## 注入工作排程器服務
@@ -185,12 +185,12 @@ Google  Chrome App Help Viewer
 | 23:45:11.653 | 被注入的 1204 開出 `svchost.exe -k netsvcs`（6700）：SYSTEM 權杖，放在使用者的 session 1 |
 
 - 外殼的父程序是真的 svchost，乍看正常。破綻有兩個：正常 svchost 的父程序是 `services.exe`，而且命令列會帶 `-s <服務名>`。
-- payload 本體留在工作排程器服務的記憶體裡。外殼被結束後，服務在 1 秒內再開一個，只有重新開機才會換掉被注入的服務。細節見 [Payload](/nezumitori/research/payload/)。
-- 痕跡：Sysmon CreateRemoteThread 事件（事件 8），目標為工作排程器服務的 svchost；Sysmon 程序建立事件中父程序為 `svchost.exe -k netsvcs -p -s Schedule` 的 `svchost.exe -k netsvcs`。
+- payload 本體留在工作排程器服務的記憶體裡。外殼被結束後，服務會在 1 秒內再開一個，只有重新開機才能換掉被注入的服務，細節見 [Payload](/nezumitori/research/payload/)。
+- 可供偵測的痕跡有兩種，一是 Sysmon CreateRemoteThread 事件（事件 8）中目標為工作排程器服務 svchost 的紀錄，二是 Sysmon 程序建立事件中父程序為 `svchost.exe -k netsvcs -p -s Schedule` 的 `svchost.exe -k netsvcs`。
 
-## 靜態確認、實驗中沒有發生的能力
+## 靜態確認但實驗中沒有發生的能力
 
-下列功能在程式中確認存在，但實驗中沒有發生；多數要等 C2 下指令。
+下列功能已確認在程式中存在，但實驗中沒有發生，多數要等 C2 下指令才會執行。
 
 | 能力 | 證據 | 若發生，會留下的痕跡 |
 |---|---|---|

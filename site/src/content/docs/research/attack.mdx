@@ -1,31 +1,31 @@
 ---
 title: ATT&CK 對照
-description: 依實驗室觀察與靜態分析，把 server_rs 的行為對照到 MITRE ATT&CK，標明每項的證據與偵測提示。
+description: 依實驗室觀察與靜態分析把 server_rs 的行為對照到 MITRE ATT&CK，並標明每一項的證據與偵測提示。
 sidebar:
   order: 12
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-結論：實驗室直接看到的技術集中在執行、持久化、提權與防禦規避：DLL 側載、無提示的 UAC 繞過、偽造父程序、SYSTEM 開機排程工作、注入工作排程器服務、以 WMI 削弱 Defender、鍵盤側錄。C2 通訊、遠端控制、新增帳號與服務、清除事件記錄等只有靜態證據，因為隔離環境沒有 C2，木馬沒有收到任何指令。
+實驗室直接看到的技術集中在執行、持久化、提權與防禦規避，包括 DLL 側載、無提示的 UAC 繞過、偽造父程序、SYSTEM 開機排程工作、注入工作排程器服務、以 WMI 削弱 Defender 與鍵盤側錄。C2 通訊、遠端控制、新增帳號與服務、清除事件記錄等只有靜態證據，因為隔離環境沒有 C2，木馬沒有收到任何指令。
 
 證據欄的意思：
 
 | 標示 | 意思 |
 |---|---|
-| 實驗室 | run1 引爆或之後的工具測試裡，在事件記錄、檔案或封包看到，見[動態分析](/nezumitori/research/dynamic/) |
+| 實驗室 | 在 run1 引爆或之後的工具測試中，從事件記錄、檔案或封包看到，見[動態分析](/nezumitori/research/dynamic/) |
 | 靜態 | 靜態分析看到匯入函式、字串或設定，見[木馬本體](/nezumitori/research/payload/) |
-| 推論 | 依間接證據研判，沒有直接觀察 |
+| 推論 | 依間接證據研判，沒有直接觀察到 |
 
-技術編號依 ATT&CK Enterprise。DLL 側載沿用靜態分析的寫法：T1574.002（ATT&CK v17 起併入 T1574.001）。
+技術編號依 ATT&CK Enterprise。DLL 側載沿用靜態分析的寫法 T1574.002（ATT&CK v17 起併入 T1574.001）。
 
 ## 有實驗室證據的技術
 
 | 戰術 | 技術 | server_rs 的做法 | 證據 | 偵測提示 |
 |---|---|---|---|---|
-| 執行 | T1204.002 User Execution: Malicious File | 使用者解壓 ZIP、掛載 IMG、雙擊唯一可見的誘餌 exe | 實驗室（以「執行」對話框模擬雙擊，父程序 explorer）、靜態 | explorer 從光碟機代號開出的程式；載入同目錄未簽章 DLL |
+| 執行 | T1204.002 User Execution: Malicious File | 使用者解壓 ZIP、掛載 IMG、點兩下唯一可見的誘餌 exe | 實驗室（用「執行」對話框模擬點兩下，父程序 explorer）、靜態 | explorer 從光碟機代號開出的程式；載入同目錄未簽章 DLL |
 | 防禦規避、持久化、提權 | T1574.002 DLL Side-Loading | 有效簽章的 Rainmeter `SkinInstaller.exe`（改名）以序號 8 匯入 `Rainmeter.dll`，載入同目錄未簽章的惡意版本 | 實驗室（Sysmon 7）、靜態 | Rainmeter 安裝目錄以外的 `Rainmeter.dll`；Sigma `server_rs-rainmeter-dll-sideload.yml` |
-| 提權、防禦規避 | T1548.002 Bypass User Account Control | 開出帶 debug 旗標、立刻結束的 `winver.exe`，再經 AppInfo 啟動自動提權的 `taskmgr.exe`，從 debug 事件拿到它的完整控制代碼。沒有 UAC 提示。行為與 UACMe 第 59 號一致 | 實驗室（Sysmon 1、10，Security 4611）、靜態（AppInfo RPC `201ef99a-7fa0-444c-9399-19ba84f12a1a`） | Medium 程序以 `0x12367b` 開啟 High 的 taskmgr；`winver.exe` 存活 1 毫秒 |
+| 提權、防禦規避 | T1548.002 Bypass User Account Control | 開出帶 debug 旗標、立刻結束的 `winver.exe`，再經 AppInfo 啟動自動提權的 `taskmgr.exe`，從 debug 事件拿到它的完整控制代碼。沒有 UAC 提示，行為與 UACMe 第 59 號一致 | 實驗室（Sysmon 1、10，Security 4611）、靜態（AppInfo RPC `201ef99a-7fa0-444c-9399-19ba84f12a1a`） | Medium 程序以 `0x12367b` 開啟 High 的 taskmgr；`winver.exe` 存活 1 毫秒 |
 | 提權、防禦規避 | T1134.004 Parent PID Spoofing | 以 taskmgr 為父程序開出 High 權限的自己，繼承提權權杖 | 實驗室（Sysmon 1、Security 4688） | 父程序 `Taskmgr.exe`、映像不在 `C:\Windows\`；Sigma `server_rs-taskmgr-parent-uac-bypass.yml` |
 | 執行、持久化、提權 | T1053.005 Scheduled Task | `\Microsoft\Windows\<資料夾>\Google  Chrome App Help Viewer`：`BootTrigger`、SYSTEM、`HighestAvailable`、`Hidden=true`；建立後立刻執行，以 SYSTEM 啟動安裝資料夾的 exe | 實驗室（Security 4698，TaskScheduler 106、129、200） | 工作名稱（兩個空格），不限資料夾；Sigma `server_rs-task-security.yml`、`server_rs-task-taskscheduler.yml` |
 | 防禦規避 | T1036.004 Masquerade Task or Service | 工作名稱冒用 Google Chrome，放在 Windows 內建工作的資料夾（看過 `DeviceDirectoryClient`、`USB`） | 實驗室、實際案例 | `\Microsoft\Windows\` 底下非 Microsoft 的工作 |
@@ -34,20 +34,20 @@ import { Aside } from '@astrojs/starlight/components';
 | 執行 | T1047 Windows Management Instrumentation | 被注入的服務經 WMI `ROOT\Microsoft\Windows\Defender` 的 `MSFT_MpPreference` 讀取並修改 Defender 設定 | 實驗室（WMI-Activity 5858）、靜態（WMI COM 匯入、`ExclusionPath` 字串） | WMI-Activity 裡 `ClientProcessId` 是工作排程器 svchost |
 | 探索 | T1518.001 Security Software Discovery（推論） | 修改前先 `SELECT * FROM MSFT_MpPreference` 讀取 Defender 設定 | 實驗室（研判） | 同上 |
 | 防禦規避 | T1562.001 Impair Defenses: Disable or Modify Tools | 排除整個 `C:\ProgramData`；五個威脅預設動作改成 6（Allow）；`UILockdown` 設為 True | 實驗室（Defender 5007 ×7）、靜態 | Sigma `server_rs-defender-exclusion-programdata-5007.yml`、`server_rs-defender-allow-action-uilockdown.yml` |
-| 收集、認證存取 | T1056.001 Keylogging | 側錄檔 `<exe 主檔名>.hlp`，UTF-16LE 逐位元組 XOR `0x62`，記錄前景程式、使用者、視窗標題、時間與按鍵 | 實驗室、靜態（`SetWindowsHookExW`、`GetAsyncKeyState`） | 安裝資料夾出現 `.hlp`；排查工具的 B4 依內容辨識 |
-| 探索 | T1010 Application Window Discovery | 側錄紀錄前景程式與視窗標題；建立側錄檔時以 `0x1000` 查詢 explorer | 實驗室、靜態（`GetForegroundWindow`、`GetWindowTextW`） | — |
+| 收集、認證存取 | T1056.001 Keylogging | 側錄檔 `<exe 主檔名>.hlp`，UTF-16LE 逐位元組 XOR `0x62`，記錄前景程式、使用者、視窗標題、時間與按鍵 | 實驗室、靜態（`SetWindowsHookExW`、`GetAsyncKeyState`） | 安裝資料夾出現 `.hlp`；nezumitori 的 B4 依內容辨識 |
+| 探索 | T1010 Application Window Discovery | 側錄檔記錄前景程式與視窗標題；建立側錄檔時以 `0x1000` 查詢 explorer | 實驗室、靜態（`GetForegroundWindow`、`GetWindowTextW`） | — |
 | 指揮控制 | T1071.001 Application Layer Protocol: Web Protocols | `wss://<網域>:8443`。實驗室只看到外殼查詢 C2 網域，名稱解析失敗 | 實驗室（Sysmon 22）、靜態（內嵌設定）、公開警示 | DNS 查詢兩個網域；Sigma `server_rs-c2-dns-query-sysmon.yml`、`server_rs-c2-dns-client.yml`、`server_rs-outbound-8443.yml` |
-| 防禦規避 | T1620 Reflective Code Loading | `Rainmeter.bin` 在記憶體解壓並反射載入最終木馬，標頭被抹除，不落地 | 靜態；實驗室佐證（沒有 payload 檔案落地，注入的起始位址不屬於任何模組） | 沒有 `MZ`／`PE` 簽名的私有可執行記憶體 |
+| 防禦規避 | T1620 Reflective Code Loading | `Rainmeter.bin` 在記憶體解壓並反射載入最終木馬，標頭被抹除，不寫入磁碟 | 靜態；實驗室佐證（沒有 payload 檔案寫入磁碟，注入的起始位址不屬於任何模組） | 沒有 `MZ`／`PE` 簽名的私有可執行記憶體 |
 | 防禦規避 | T1070.006 Timestomp | IMG 內三個檔案的時間完全相同，且早於 `Rainmeter.dll` 的編譯時間；複製到安裝資料夾後保留這個修改時間（2026-12-16 20:58:17） | 靜態；實驗室看到時間被保留 | 安裝資料夾檔案的修改時間早於建立時間 |
 
 ## 只有靜態證據的技術
 
-這些來自靜態分析，能力存在，但 run1 沒有觀察到。
+以下技術來自靜態分析，樣本具備這些能力，但 run1 沒有觀察到。
 
 | 戰術 | 技術 | 靜態證據 | 實驗室 | 偵測提示 |
 |---|---|---|---|---|
 | 初始存取 | T1566.001 Spearphishing Attachment（推論） | 行政稽查、稅務主題的 ZIP 附件；公開警示稱為釣魚 | 投遞管道未確認 | 郵件閘道封鎖壓縮檔內的 `.img`、`.iso` |
-| 防禦規避 | T1553.005 Mark-of-the-Web Bypass | ZIP 內包 IMG，掛載後的檔案不帶 MOTW | 實驗室以虛擬光碟送入，沒有測這一點 | 停用 ISO／IMG 雙擊掛載 |
+| 防禦規避 | T1553.005 Mark-of-the-Web Bypass | ZIP 內包 IMG，掛載後的檔案不帶 MOTW | 實驗室以虛擬光碟送入，沒有測這一點 | 停用點兩下掛載 ISO／IMG 的功能 |
 | 防禦規避 | T1564.001 Hidden Files and Directories | IMG 內 `Rainmeter.dll`、`Rainmeter.bin` 設隱藏旗標 | — | 光碟上的隱藏 DLL |
 | 防禦規避 | T1027、T1027.002 Obfuscated Files or Information、Software Packing | DLL 控制流程混淆、Huffman 壓縮的 payload、AES 加密字串 | — | YARA（見[載入器](/nezumitori/research/loader/)） |
 | 防禦規避 | T1140 Deobfuscate/Decode Files or Information | shellcode 在記憶體解壓 payload | — | — |
@@ -72,9 +72,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 沒有列入的項目
 
-- **Telegram Desktop 工作階段竊取與記憶體修補**：靜態分析確認有這個功能，但實驗室 VM 沒裝 Telegram，ATT&CK 也沒有明確對應的技術，所以不列。
-- **另一份次要靜態分析提到的技術**：例如以 COM Elevation Moniker 提權、攝影機擷取、內網代理轉發、側錄暫存在其他資料夾。實驗室與主要靜態分析都沒有佐證，依本研究的取捨原則不採用。實驗室看到的側錄檔就在 exe 旁邊。
+- 靜態分析確認有 **Telegram Desktop 工作階段竊取與記憶體修補**功能，但實驗室 VM 沒裝 Telegram，ATT&CK 也沒有明確對應的技術，所以不列入。
+- **另一份次要的靜態分析**還提到一些技術，例如以 COM Elevation Moniker 提權、攝影機擷取、內網代理轉發、側錄暫存在其他資料夾。實驗室與主要靜態分析都沒有佐證，依本研究的取捨原則不採用；實驗室看到的側錄檔就在 exe 旁邊。
 
 <Aside type="tip">
-每個偵測提示對應的規則與查詢寫在[偵測與獵捕](/nezumitori/research/detection/)；排查工具怎麼把這些行為變成檢查項目，見[工具判斷邏輯](/nezumitori/research/tool-logic/)。
+每個偵測提示對應的規則與查詢寫在[偵測與獵捕](/nezumitori/research/detection/)；nezumitori 如何把這些行為變成檢查項目，見[工具判斷邏輯](/nezumitori/research/tool-logic/)。
 </Aside>

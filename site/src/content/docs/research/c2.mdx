@@ -1,26 +1,26 @@
 ---
 title: C2
-description: server_rs 的 C2 網域、8443 埠、協定、名稱解析行為、隔離實驗室中觀察到的 DNS 查詢，以及事後為何通常無法證明曾經連線。
+description: server_rs 的 C2 網域、8443 埠、協定、名稱解析行為、隔離實驗室觀察到的 DNS 查詢，以及事後通常無法證明曾經連線的原因。
 sidebar:
   order: 8
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-已知兩個 C2 網域，都用 TCP 8443。實驗室樣本內嵌設定的 4 組端點都是 `wss://laoshu168[.]shop:8443`，協定是 WebSocket over 自製 TLS 1.3，另支援 TCP、UDP（KCP）與 WS。隔離實驗室中只觀察到 DNS 查詢，因為沒有 DNS 伺服器而逾時，沒有任何 TCP 連線，所以 C2 連上之後的行為都沒有觀察到。
+目前已知兩個 C2 網域，都用 TCP 8443。實驗室樣本內嵌設定的 4 組端點都是 `wss://laoshu168[.]shop:8443`，協定是 WebSocket over 自製 TLS 1.3，另外也支援 TCP、UDP（KCP）與 WS。隔離實驗室裡只觀察到 DNS 查詢，查詢因為沒有 DNS 伺服器而逾時，也沒有任何 TCP 連線，所以 C2 連上之後的行為都沒有觀察到。
 
-事後要證明一台電腦曾經連到 C2，通常做不到：DNS 快取在關機時就清掉，Windows 的 DNS 查詢記錄預設是關閉的。要靠公司防火牆、DNS 伺服器或 Proxy 的記錄。
+事後通常無法證明一台電腦曾經連到 C2，因為 DNS 快取在關機時就清掉了，Windows 的 DNS 查詢記錄預設也是關閉的，只能靠公司防火牆、DNS 伺服器或 Proxy 的記錄。
 
 ## 已知 C2
 
 | 網域 | 埠 | 來源 | 確認程度 |
 |---|---|---|---|
 | `laoshu168[.]shop` | TCP 8443 | 實驗室樣本（第 1 批）的內嵌設定，靜態解密取得；實驗中木馬查詢了這個網域 | 確認 |
-| `pakihjaknmcbag[.]cn` | TCP 8443 | 第 3 批（「稅務審查通告」）的公開釣魚警示 | 依警示內容；本站沒有分析該批樣本 |
+| `pakihjaknmcbag[.]cn` | TCP 8443 | 第 3 批（「稅務審查通告」）的公開釣魚警示 | 依警示內容；本站沒有分析這批樣本 |
 | （第 2 批） | 未確認 | 實際感染的電腦上沒有留下網路紀錄 | 未確認 |
 
 - 網域會隨批次改變，埠目前都是 8443。
-- 比對時建議不分大小寫、忽略結尾的點，並包含子網域（nezumitori 也這樣比對）。
+- 比對時建議不分大小寫、忽略結尾的點，並包含子網域（nezumitori 也是這樣比對）。
 
 ## 協定
 
@@ -29,15 +29,15 @@ import { Aside } from '@astrojs/starlight/components';
 | 支援的傳輸 | TCP、UDP（KCP）、WebSocket（WS）、WebSocket over TLS（WSS）；字串 `TCP` `UDP` `WS` `WSS` 的 4 處參照集中在同一個函式 | 靜態確認 |
 | 本樣本的設定 | 4 組端點都是 WSS、`laoshu168[.]shop`、8443 | 靜態確認 |
 | URL | `wss://laoshu168[.]shop:8443/`，預設路徑 `/` | 靜態確認 |
-| TLS | 自製 TLS 1.3 實作：x25519，BCrypt 的 AES-GCM／ChaCha20-Poly1305，以 `crypt32` 驗證伺服器憑證鏈；錯誤訊息是簡體中文 | 靜態確認 |
+| TLS | 自製 TLS 1.3 實作，使用 x25519 與 BCrypt 的 AES-GCM／ChaCha20-Poly1305，用 `crypt32` 驗證伺服器憑證鏈；錯誤訊息是簡體中文 | 靜態確認 |
 | TLS 之內 | 另有 AEAD 封包加密 | 靜態確認；封包結構未確認 |
 | WebSocket 握手 | 只送 `Host`、`Upgrade`、`Connection`、`Sec-WebSocket-Key`、`Sec-WebSocket-Version: 13`，**沒有 `User-Agent`** | 靜態確認 |
 | SNI | 是否送出 | 未確認 |
-| TLS 指紋 | 自製 TLS，JA3／JA4 應與瀏覽器或 SChannel 不同 | 推論；實際值未確認 |
+| TLS 指紋 | 自製 TLS，JA3／JA4 應該與瀏覽器或 SChannel 不同 | 推論；實際值未確認 |
 | 指令編碼 | — | 未確認 |
 | 覆寫端點 | 環境變數 `SERVER_RS_ENDPOINT` 可以覆寫內嵌端點 | 靜態確認；未經動態驗證 |
 
-WebSocket 握手在 TLS 之內，網路上只看得到 DNS 查詢與連到 8443 的 TLS 連線。
+WebSocket 握手包在 TLS 裡面，網路上只看得到 DNS 查詢與連到 8443 的 TLS 連線。
 
 ## 名稱解析與連線 API
 
@@ -51,33 +51,33 @@ WebSocket 握手在 TLS 之內，網路上只看得到 DNS 查詢與連到 8443 
 | 收送 | `send`／`recv` | `0x180057BAB`／`0x180057B64` |
 | 下載 | `InternetOpenUrlW` | `0x18007714F` |
 
-payload 也匯入了 `bind`、`listen`、`accept`，具備監聽能力，可能用於轉發或代理（推論）。
+payload 也匯入了 `bind`、`listen`、`accept`，具備監聽能力，可能用來轉發或當代理（推論）。
 
 ## 實驗觀察
 
-實驗 VM 完全隔離：沒有閘道，也沒有 DNS 伺服器。
+實驗 VM 完全隔離，沒有閘道，也沒有 DNS 伺服器。
 
 | 時間（UTC+8） | 觀察 |
 |---|---|
 | 23:45:11.754（樣本啟動後 1.68 秒） | 外殼 `svchost.exe -k netsvcs`（6700）查詢 `laoshu168[.]shop`，結果 1460（逾時） |
 | 之後 10 分鐘 | Sysmon 沒有再記到查詢；沒有任何 TCP 連線（Sysmon 事件 3、`netstat`、`Get-NetTCPConnection` 都沒有） |
-| 結束外殼之後 | 被注入的工作排程器服務在 1 秒內開出新的外殼，新外殼**馬上再查詢 C2**。每次清除測試都一樣 |
+| 結束外殼之後 | 被注入的工作排程器服務在 1 秒內開出新的外殼，新外殼**馬上再查詢 C2**，每次清除測試都一樣 |
 
 主機端封包擷取（整段觀察期間）：
 
 - 共 102 個封包，全部是 Windows 開機與閒置時的區網廣播與多播：DHCP、DHCPv6、NetBIOS 名稱服務、mDNS、LLMNR、SSDP、IGMP、MLD、ARP。
-- **沒有任何 TCP，也沒有任何送往 DNS 伺服器的封包**。`laoshu168` 這串字從未出現在封包裡。VM 沒有 DNS 伺服器，查詢在 VM 內就失敗了。
+- **沒有任何 TCP，也沒有任何送往 DNS 伺服器的封包**，`laoshu168` 這串字從未出現在封包裡。因為 VM 沒有 DNS 伺服器，查詢在 VM 內就失敗了。
 
 實驗 VM 在感染後持續佔用 1.5～2.3 顆 CPU，原因未確認（可能是重試迴圈）。
 
-對偵測的意義：
+這些觀察對偵測有兩點意義：
 
-- 發出 DNS 查詢與連線的是 **`svchost.exe`**，不是誘餌 exe。只看「誘餌程式有沒有連網」會漏掉。
+- 發出 DNS 查詢與連線的是 **`svchost.exe`**，不是誘餌 exe，只看「誘餌程式有沒有連網」會漏掉。
 - nezumitori 把 `svchost.exe` 或樣本資料夾裡的程式連到遠端 TCP 8443 列為警報；其他程式只列為「注意」，因為正常軟體也可能用這個埠。
 
-## 為何事後通常無法證明曾連線
+## 事後通常無法證明曾經連線的原因
 
-| 痕跡 | 為什麼通常沒有 |
+| 痕跡 | 通常找不到的原因 |
 |---|---|
 | DNS 快取 | 關機或重新開機時清空 |
 | Windows DNS 查詢記錄（`Microsoft-Windows-DNS-Client/Operational`） | 預設關閉（預設上限 1,052,672 bytes） |
@@ -85,13 +85,13 @@ payload 也匯入了 `bind`、`listen`、`accept`，具備監聽能力，可能�
 | 連線表（`netstat`） | 只反映當下 |
 | 事件記錄 | payload 有 `ClearEventLogW`，可以清除事件記錄（實驗中沒有發生） |
 
-所以：
+調查時要注意：
 
-- 要確認事發當時有沒有連線，只能看電腦外的記錄：公司防火牆、DNS 伺服器、Proxy。搜尋兩個 C2 網域（含子網域）與連到 TCP 8443 的長時間 TLS 連線。
-- 實際感染的那台電腦也是如此：電腦上沒有網路紀錄，它連的是哪個 C2 無法確認。
+- 要確認事發當時有沒有連線，只能看公司防火牆、DNS 伺服器、Proxy 這些電腦以外的記錄，在裡面搜尋兩個 C2 網域（含子網域），以及連到 TCP 8443 的長時間 TLS 連線。
+- 實際感染的那台電腦就是這樣，電腦上沒有網路紀錄，無法確認它連的是哪個 C2。
 - 沒有找到連線紀錄，不代表沒有連過。
 
-之後的活動可以先打開 DNS 查詢記錄再觀察。nezumitori 的監看模式開始時會執行：
+要觀察之後的活動，可以先打開 DNS 查詢記錄。nezumitori 的監看模式開始時會執行：
 
 ```bat
 wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520
@@ -103,10 +103,10 @@ wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520
 wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:false /ms:1052672
 ```
 
-開啟後，查詢會記在 DNS Client Operational 記錄（nezumitori 監看事件 3006、3008、3020 的 `QueryName`）。監看模式的設計見[排查工具邏輯](/nezumitori/research/tool-logic/)。
+開啟後，查詢會記在 DNS Client Operational 記錄裡，nezumitori 監看的是事件 3006、3008、3020 的 `QueryName`。監看模式的設計見[工具判斷邏輯](/nezumitori/research/tool-logic/)。
 
 <Aside type="tip" title="封鎖與告警">
-在 DNS 與防火牆封鎖兩個網域與其子網域，並對查詢設定告警。網域會隨批次改變，告警條件要同時涵蓋「`svchost.exe` 連到 TCP 8443」。偵測規則見[偵測](/nezumitori/research/detection/)。
+在 DNS 與防火牆封鎖這兩個網域和它們的子網域，並對這些查詢設定告警。網域會隨批次改變，所以告警條件也要涵蓋「`svchost.exe` 連到 TCP 8443」。偵測規則見[偵測與獵捕](/nezumitori/research/detection/)。
 </Aside>
 
 ## 未確認

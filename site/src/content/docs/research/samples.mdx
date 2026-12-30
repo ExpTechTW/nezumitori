@@ -7,9 +7,9 @@ sidebar:
 
 import { Aside, FileTree } from '@astrojs/starlight/components';
 
-實驗室樣本是一個 ZIP，裡面包一個 IMG 光碟映像，映像裡有三個檔案。三個檔案中只有 `Rainmeter.dll` 與 `Rainmeter.bin` 是惡意的；誘餌 exe 是未經竄改、簽章有效的合法 Rainmeter 程式。最終 payload `Server64.dll` 不以檔案形式存在，只在記憶體中出現。
+實驗室樣本是 ZIP 壓縮檔，裡面包著 IMG 光碟映像，映像裡有三個檔案，其中只有 `Rainmeter.dll` 與 `Rainmeter.bin` 是惡意的，誘餌 exe 是未經竄改、簽章有效的合法 Rainmeter 程式。最終 payload `Server64.dll` 不會以檔案形式存在，只出現在記憶體中。
 
-本頁的大小以 bytes 為單位，時間除特別註明外皆為 UTC。
+本頁的大小單位是 bytes，時間沒有特別註明時都是 UTC。
 
 ## 檔案總覽
 
@@ -17,7 +17,7 @@ import { Aside, FileTree } from '@astrojs/starlight/components';
 |---|---|---|---|---|---|
 | 0 | `2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip` | 797,929 | ZIP（Deflate） | 投遞封裝 | 是 |
 | 1 | `2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.img` | 3,276,800 | ISO 9660＋Joliet | 繞過 MOTW 的容器 | 是 |
-| 2 | `PRJ01S002006proc.exe` | 476,464 | PE32+ GUI，x64，已簽章 | 側載宿主：合法 Rainmeter `SkinInstaller.exe` 改名 | 否 |
+| 2 | `PRJ01S002006proc.exe` | 476,464 | PE32+ GUI，x64，已簽章 | 側載宿主，改名的合法 Rainmeter `SkinInstaller.exe` | 否 |
 | 3 | `Rainmeter.dll`（隱藏） | 1,067,008 | PE32+ DLL，x64，未簽章，Rust | 側載載入器 | 是 |
 | 4 | `Rainmeter.bin`（隱藏） | 561,866 | x64 shellcode＋壓縮資料（`file` 誤判為 zlib） | 反射式載入器＋Huffman 壓縮的 payload | 是 |
 | 5 | `Server64.dll`（只在記憶體） | 696,320 | PE32+ DLL，x64，Rust，標頭已抹除 | 最終遠控木馬 | 是 |
@@ -25,18 +25,18 @@ import { Aside, FileTree } from '@astrojs/starlight/components';
 
 ## 雜湊
 
-雜湊不分大小寫。nezumitori 的程式碼用大寫，本站用小寫。
+雜湊不分大小寫，nezumitori 的程式碼用大寫，本站用小寫。
 
 | 檔案 | SHA-256 | 可否封鎖 |
 |---|---|---|
 | ZIP | `157a07ec8b155cc9dae988481fe2f3238ce28fd1d3f4963726dd0a0cf22345c1` | 可 |
 | IMG | `d1dee895423384424033d1a5f7055747cc6c57c26d675acd7d4d3d22ca422aab` | 可 |
-| `PRJ01S002006proc.exe` | `2f05f62e970cc03a5efb97baa7fe235724c741a1a2b692f5e0a3c09e206a82ad` | **不可**：合法 Rainmeter 程式，只做關聯分析 |
+| `PRJ01S002006proc.exe` | `2f05f62e970cc03a5efb97baa7fe235724c741a1a2b692f5e0a3c09e206a82ad` | **不可**，這是合法 Rainmeter 程式，只能做關聯分析 |
 | `Rainmeter.dll` | `f2ceb31cd555bf87b4cf6548ab9891fdc1561d3c18a5f3ec52e519cea83c727c` | 可 |
 | `Rainmeter.bin` | `2627639e2b3df1fefb034f52038c9fcdcb200a1f3c1e8231027254c39020f8a1` | 可 |
 | `Server64.dll`（解壓後原樣） | `e6d202882da592365fa7fcd3eb837034a739ccefc12026cd9f2250d4b1e6b6c7` | 只供記憶體鑑識比對 |
 
-- `Server64.dll` 的雜湊是靜態解壓得到的原始位元組，`MZ`／`PE` 簽名維持被抹除的狀態。記憶體中重定位後的映像會因基底位址不同而有不同雜湊。
+- `Server64.dll` 的雜湊是對靜態解壓得到的原始位元組計算的，`MZ`／`PE` 簽名維持抹除狀態；記憶體中重定位後的映像會因基底位址不同而得到不同的雜湊。
 - 側錄檔的內容隨按鍵變動，雜湊不能當 IOC。
 
 | 檔案 | imphash | 備註 |
@@ -70,8 +70,8 @@ import { Aside, FileTree } from '@astrojs/starlight/components';
 | 擴充欄位 | `0x000A`（NTFS 時間戳）、`0x7075`（Info-ZIP Unicode Path，內含 UTF-8 檔名） |
 | 密碼、註解 | 都沒有 |
 
-- 正確的中文檔名放在 `0x7075` 擴充欄位。不支援這個欄位的解壓工具會顯示亂碼，例如 `unzip -l`。
-- 帶 NTFS 時間戳擴充欄位，代表在 Windows 上打包。
+- 能正確顯示中文的檔名放在 `0x7075` 擴充欄位，不支援這個欄位的解壓工具（例如 `unzip -l`）會顯示亂碼。
+- ZIP 帶有 NTFS 時間戳擴充欄位，表示是在 Windows 上打包的。
 - ZIP 本身只是把 IMG 包起來，方便用郵件或即時通訊傳遞。
 
 ## IMG 光碟映像
@@ -85,7 +85,7 @@ import { Aside, FileTree } from '@astrojs/starlight/components';
 | 建立時間 | 2026-12-29 05:36:08 |
 | 使用區塊 | 1,330 × 2048 bytes，檔案補齊到 3,276,800 bytes |
 
-Data Preparer 顯示映像是用 Windows 內建的 IMAPI2 光碟燒錄 API 產生的，常見於 PowerShell 的 ISO 製作腳本。
+從 Data Preparer 可以看出映像是用 Windows 內建的 IMAPI2 光碟燒錄 API 產生的，PowerShell 的 ISO 製作腳本常用這個 API。
 
 | 檔名（Joliet） | ISO 8.3 名稱 | 大小 | 檔案旗標 | 目錄紀錄時間 |
 |---|---|---|---|---|
@@ -93,12 +93,12 @@ Data Preparer 顯示映像是用 Windows 內建的 IMAPI2 光碟燒錄 API 產�
 | `Rainmeter.bin` | `RAINME~1.BIN` | 561,866 | `0x01`（Existence，隱藏） | 2026-12-16 12:58:17 |
 | `Rainmeter.dll` | `RAINME~1.DLL` | 1,067,008 | `0x01`（Existence，隱藏） | 2026-12-16 12:58:17 |
 
-- ISO 9660 目錄紀錄的 bit 0（Existence）為 1 時，Windows 把檔案視為隱藏。預設的檔案總管設定下只看得到 exe。
-- 誘餌檔名 `PRJ01S002006proc` 看起來像專案或文件編號，搭配「稽查名單」的主題。
+- ISO 9660 目錄紀錄的 bit 0（Existence）為 1 時，Windows 會把檔案視為隱藏，所以在預設的檔案總管設定下只看得到 exe。
+- 誘餌檔名 `PRJ01S002006proc` 看起來像專案或文件編號，與「稽查名單」的主題搭配。
 
 ## PRJ01S002006proc.exe
 
-這是 Rainmeter 官方的 `SkinInstaller` 啟動器，沒有被竄改。它以序號匯入 `Rainmeter.dll`、不指定路徑，所以會載入同目錄的惡意 DLL。側載原理見[載入器](/nezumitori/research/loader/)。
+這是沒有被竄改的 Rainmeter 官方 `SkinInstaller` 啟動器。程式以序號匯入 `Rainmeter.dll`，沒有指定路徑，所以會載入同目錄的惡意 DLL，側載原理見[載入器](/nezumitori/research/loader/)。
 
 | 欄位 | 值 |
 |---|---|
@@ -110,7 +110,7 @@ Data Preparer 顯示映像是用 Windows 內建的 IMAPI2 光碟燒錄 API 產�
 | 版本資訊 | `OriginalFilename = SkinInstaller.exe`、`CompanyName = Rainmeter`、`ProductName = Rainmeter`、`FileVersion = 4.5.26.3894`、`ProductVersion = 4.5.26.3894 (64-bit)`、`LegalCopyright = © 2026 Rainmeter Team` |
 | PDB 路徑 | `D:\a\rainmeter\rainmeter\x64-Release\Obj\SkinInstallerLauncher\SkinInstaller.pdb` |
 
-PDB 路徑 `D:\a\<repo>\<repo>\` 是 GitHub Actions 的建置路徑格式；SignPath Foundation 為開源專案提供免費程式碼簽章。兩者都和「開源專案官方 CI 建置」一致。
+PDB 路徑 `D:\a\<repo>\<repo>\` 是 GitHub Actions 的建置路徑格式，SignPath Foundation 則為開源專案提供免費的程式碼簽章，兩者都符合「開源專案官方 CI 建置」的情況。
 
 | 簽章項目 | 值 |
 |---|---|
@@ -121,12 +121,12 @@ PDB 路徑 `D:\a\<repo>\<repo>\` 是 GitHub Actions 的建置路徑格式；Sign
 | 時戳 | DigiCert（`DigiCert SHA256 RSA4096 Timestamp Responder 2025 1`），signingTime 2026-05-20 22:11:35 |
 | 簽章內的摘要（SHA-256） | `68e13375cfa66bd74dc10d5fb3410211e4526b41711ed9eaf8402d78537de3f0` |
 | 自行計算的 Authenticode 摘要 | `68e13375cfa66bd74dc10d5fb3410211e4526b41711ed9eaf8402d78537de3f0` |
-| 結論 | 相符：簽署後沒有被修改 |
+| 結論 | 相符，簽署後沒有被修改 |
 
-簽署憑證已在 2026-08-04 到期，但簽章附有效時戳，Windows 仍視為有效。實驗中 Sysmon 也記為簽章有效、簽署者 SignPath Foundation。
+簽署憑證已在 2026-08-04 到期，但簽章附有有效的時戳，Windows 仍然視為有效；實驗中 Sysmon 也記錄為簽章有效，簽署者是 SignPath Foundation。
 
 <Aside type="caution" title="不要用這支 exe 的雜湊封鎖">
-正常安裝在 `Program Files\Rainmeter` 的 `SkinInstaller.exe` 與誘餌 exe 雜湊相同，封鎖會誤殺合法的 Rainmeter。可疑的是執行位置：光碟機、下載資料夾、`%TEMP%` 或 `C:\ProgramData\Microsoft OneDrive\setup\`。
+正常安裝在 `Program Files\Rainmeter` 的 `SkinInstaller.exe` 與誘餌 exe 雜湊相同，封鎖會誤擋合法的 Rainmeter。真正可疑的是執行位置：光碟機、下載資料夾、`%TEMP%` 或 `C:\ProgramData\Microsoft OneDrive\setup\`。
 </Aside>
 
 ## Rainmeter.dll
@@ -155,7 +155,7 @@ PDB 路徑 `D:\a\<repo>\<repo>\` 是 GitHub Actions 的建置路徑格式；Sign
 
 ## Rainmeter.bin
 
-前段是約 3.3 KB 的位置無關 x64 載入器程式碼，後段是 Huffman 壓縮的 payload。沒有 PE 標頭，也沒有 zlib／LZ 特徵。
+前段是約 3.3 KB 的位置無關 x64 載入器程式碼，後段是 Huffman 壓縮的 payload，檔案沒有 PE 標頭，也沒有 zlib／LZ 特徵。
 
 | 偏移 | 長度 | 內容 |
 |---|---|---|
@@ -170,7 +170,7 @@ PDB 路徑 `D:\a\<repo>\<repo>\` 是 GitHub Actions 的建置路徑格式；Sign
 
 ## Server64.dll
 
-由 `Rainmeter.bin` 在記憶體中解壓、反射式載入，不落地。
+由 `Rainmeter.bin` 在記憶體中解壓並反射式載入，不會寫入磁碟。
 
 | 欄位 | 值 |
 |---|---|
@@ -199,9 +199,9 @@ PDB 路徑 `D:\a\<repo>\<repo>\` 是 GitHub Actions 的建置路徑格式；Sign
 
 能力與設定見 [Payload](/nezumitori/research/payload/)。
 
-## 落地後的檔案
+## 安裝資料夾裡的檔案
 
-實驗中，木馬把三個檔案從掛載的映像複製到 `C:\ProgramData\Microsoft OneDrive\setup\`，再開始側錄。收集證據時這個資料夾裡的檔案：
+實驗中，木馬先把三個檔案從掛載的映像複製到 `C:\ProgramData\Microsoft OneDrive\setup\`，再開始側錄。下表是收集證據時這個資料夾裡的檔案。
 
 | 檔案 | 大小 | SHA-256 | 說明 |
 |---|---|---|---|
@@ -213,12 +213,12 @@ PDB 路徑 `D:\a\<repo>\<repo>\` 是 GitHub Actions 的建置路徑格式；Sign
 
 - 三個複製的檔案保留了原始修改時間（UTC+8 的 2026-12-16 20:58:17，也就是 ISO 目錄紀錄的 12:58:17 UTC）。
 - 從光碟複製過來的 exe、dll、bin 帶唯讀屬性；側錄檔是木馬自己建立的，沒有唯讀屬性。
-- `refcount.ini` 的內容是 `[installer] refcount=1`，Windows 安裝時由 OneDrive 寫入，引爆前就存在。清除時只能刪樣本的檔案，不要整個資料夾刪掉。
-- 收集時資料夾裡沒有 `cp.cfg`。payload 內有 `\cp.cfg` 字串，但寫入位置與時機未確認，見 [Payload](/nezumitori/research/payload/)。
+- `refcount.ini` 的內容是 `[installer] refcount=1`，Windows 安裝時由 OneDrive 寫入，引爆前就已存在。清除時只能刪樣本的檔案，不要把整個資料夾刪掉。
+- 收集時資料夾裡沒有 `cp.cfg`。payload 內雖然有 `\cp.cfg` 字串，寫入位置與時機仍未確認，見 [Payload](/nezumitori/research/payload/)。
 
 ## 時間戳
 
-編譯時間戳可以偽造，以下僅供參考。
+編譯時間戳可以偽造，下表只能當作參考。
 
 | 時間（UTC） | 事件 | 來源 |
 |---|---|---|
@@ -233,7 +233,7 @@ PDB 路徑 `D:\a\<repo>\<repo>\` 是 GitHub Actions 的建置路徑格式；Sign
 
 - ISO 內三個檔案的時間早於 `Rainmeter.dll` 的編譯時間，而且完全相同，可見時間戳被統一設定過（Timestomp）。
 - 從 DLL 編譯、ISO 建立到 ZIP 打包，前後約 2 小時。
-- ZIP 的 DOS 本地時間（13:36:08）比 NTFS UTC 時間多 8 小時，打包者電腦的時區是 UTC+8。
+- ZIP 的 DOS 時間記的是當地時間（13:36:08），比 NTFS 的 UTC 時間多 8 小時，可見打包者電腦的時區是 UTC+8。
 
 ## 其他批次的樣本
 

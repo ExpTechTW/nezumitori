@@ -1,29 +1,29 @@
 ---
 title: 感染鏈
-description: server_rs 從釣魚壓縮檔、IMG、雙擊、DLL 側載、記憶體載入、UAC 繞過、持久化、注入到查詢 C2 的每一步與實驗中的時間。
+description: server_rs 從釣魚壓縮檔、IMG、點兩下執行、DLL 側載、記憶體載入、UAC 繞過、持久化、注入到查詢 C2 的每一步，以及實驗中記錄的時間。
 sidebar:
   order: 3
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-受害者只要掛載 IMG、雙擊裡面唯一看得到的 exe，木馬就會在約 1.7 秒內完成提權、安裝、建立排程工作、注入工作排程器服務，並第一次查詢 C2。整個過程沒有 UAC 提示，Defender 也沒有偵測。
+受害者只要掛載 IMG，再點兩下裡面唯一看得到的 exe，木馬就會在約 1.7 秒內完成提權、安裝、建立排程工作與注入工作排程器服務，並第一次查詢 C2。整個過程沒有 UAC 提示，Defender 也沒有偵測到。
 
-本頁的時間來自隔離實驗室的第一次引爆（Sysmon、Security、TaskScheduler、Defender、WMI-Activity 記錄），以 UTC+8 表示；「T+」是距離 exe 啟動的時間。PID 是實驗 VM 當次的值，只用來區分程序。完整的引爆紀錄見[動態分析](/nezumitori/research/dynamic/)，實驗環境見[研究方法](/nezumitori/research/methodology/)。
+本頁的時間來自隔離實驗室的第一次引爆（Sysmon、Security、TaskScheduler、Defender、WMI-Activity 記錄），以 UTC+8 表示；「T+」是 exe 啟動後經過的時間。PID 是實驗 VM 當次的值，只用來區分程序。完整的引爆紀錄見[動態分析](/nezumitori/research/dynamic/)，實驗環境見[研究方法](/nezumitori/research/methodology/)。
 
 ## 實驗條件
 
 | 項目 | 內容 |
 |---|---|
 | 系統 | Windows 10 Pro 22H2（build 19045.3803），Sysmon 15.31 |
-| 使用者 | Administrators 群組成員，UAC 為預設值；以一般權限（Medium）執行，父程序是 explorer，等同雙擊 |
+| 使用者 | Administrators 群組成員，UAC 為預設值；以一般權限（Medium）執行，父程序是 explorer，等同點兩下執行 |
 | 樣本 | 原始 IMG（SHA-256 `d1dee895…2aab`）掛載為 `E:` |
 | Defender | 預設開啟；平台 4.18.1909.6，病毒碼 1.303.25.0（2019-09-24，離線無法更新）；竄改防護關閉 |
 | 網路 | 完全隔離：沒有閘道，也沒有 DNS 伺服器 |
-| 觀察時間 | 2026-12-29 23:45～23:55（10 分鐘），沒有執行 Procmon 等分析工具，避免樣本改變行為 |
+| 觀察時間 | 2026-12-29 23:45～23:55（10 分鐘），期間沒有執行 Procmon 等分析工具，以免樣本改變行為 |
 
 <Aside type="note">
-Defender 沒有偵測，但病毒碼停在 2019 年，不能據此推論新版病毒碼的偵測結果。
+Defender 沒有偵測到，但病毒碼停在 2019 年，不能據此推論新版病毒碼的偵測結果。
 </Aside>
 
 ## 步驟
@@ -32,23 +32,23 @@ Defender 沒有偵測，但病毒碼停在 2019 年，不能據此推論新版�
 
 1. **收到釣魚壓縮檔**
 
-    誘餌檔名是中文行政或稅務主題，例如 `2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip`。「請在電腦端查閱」引導受害者改用 Windows 電腦開啟。投遞管道未確認。
+    誘餌檔名用的是中文行政或稅務主題，例如 `2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip`。「請在電腦端查閱」是在引導受害者改用 Windows 電腦開啟。投遞管道未確認。
 
-2. **解壓並雙擊 IMG**
+2. **解壓縮後點兩下 IMG**
 
-    ZIP 只有一個項目：同名的 `.img`。Windows 10 起，雙擊 ISO／IMG 會掛載成虛擬光碟。掛載後的檔案不會繼承外層檔案的 `Zone.Identifier`（MOTW），所以 SmartScreen 不會提示。
+    ZIP 裡只有一個同名的 `.img`。從 Windows 10 開始，點兩下 ISO／IMG 會掛載成虛擬光碟，掛載後的檔案不會繼承外層檔案的 `Zone.Identifier`（MOTW），所以 SmartScreen 不會提示。
 
-3. **雙擊唯一看得到的 exe（T+0）**
+3. **點兩下唯一看得到的 exe（T+0）**
 
-    `Rainmeter.dll` 與 `Rainmeter.bin` 在 ISO 目錄紀錄裡設了 Existence（隱藏）旗標，預設的檔案總管只顯示 `PRJ01S002006proc.exe`。實驗中它從 `E:\` 以 Medium 權限啟動（PID 6332）。
+    `Rainmeter.dll` 與 `Rainmeter.bin` 在 ISO 目錄紀錄裡設了 Existence（隱藏）旗標，預設的檔案總管只顯示 `PRJ01S002006proc.exe`。實驗中這支 exe 從 `E:\` 以 Medium 權限啟動（PID 6332）。
 
 4. **DLL 側載（T+0.22～0.27 秒）**
 
-    exe 以序號 8 匯入 `Rainmeter.dll`，沒有指定路徑，Windows 先載入同目錄的 DLL。Sysmon 記到 exe 簽章有效（SignPath Foundation），`E:\Rainmeter.dll` 未簽章。
+    exe 以序號 8 匯入 `Rainmeter.dll` 且沒有指定路徑，所以 Windows 會先載入同目錄的 DLL。Sysmon 記錄 exe 簽章有效（SignPath Foundation），`E:\Rainmeter.dll` 則未簽章。
 
 5. **在記憶體中載入 payload**
 
-    `Rainmeter.dll` 的 `run` 讀取同目錄的 `Rainmeter.bin` 並執行其中的 shellcode。shellcode 以 ROR13 雜湊解析 API、Huffman 解壓，再以反射方式載入 `Server64.dll` 並呼叫 `DllMain`。這一段不寫任何檔案，記錄中看不到；流程來自靜態分析，見[載入器](/nezumitori/research/loader/)。從載入 DLL 到下一步只隔約 0.26 秒，沒有觀察到長時間延遲。
+    `Rainmeter.dll` 的 `run` 讀取同目錄的 `Rainmeter.bin`，執行其中的 shellcode。shellcode 以 ROR13 雜湊解析 API、用 Huffman 解壓，再以反射方式載入 `Server64.dll` 並呼叫 `DllMain`。這一段不寫入任何檔案，記錄中看不到，以上流程是靜態分析的結果，見[載入器](/nezumitori/research/loader/)。從載入 DLL 到下一步只隔約 0.26 秒，沒有觀察到長時間延遲。
 
 6. **UAC 繞過（T+0.53～0.97 秒）**
 
@@ -66,23 +66,23 @@ Defender 沒有偵測，但病毒碼停在 2019 年，不能據此推論新版�
 
 8. **建立排程工作並立刻執行（T+1.18～1.21 秒）**
 
-    6544 建立 `\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer`（Security 4698，ClientProcessId 6544），並立刻執行。工作排程器服務（svchost 1204，`-k netsvcs -p -s Schedule`）以 SYSTEM 在 session 0 執行安裝資料夾裡的 exe（PID 6584）。6544 結束。
+    6544 建立 `\Microsoft\Windows\DeviceDirectoryClient\Google  Chrome App Help Viewer`（Security 4698，ClientProcessId 6544）後立刻執行。工作排程器服務（svchost 1204，`-k netsvcs -p -s Schedule`）以 SYSTEM 在 session 0 執行安裝資料夾裡的 exe（PID 6584），6544 隨後結束。
 
 9. **注入工作排程器服務（T+1.29～1.58 秒）**
 
-    SYSTEM 權限的 6584 開啟 svchost 1204，以 CreateRemoteThread 注入；起始位址位於動態配置、不屬於任何模組的記憶體。被注入的 1204 開出 `svchost.exe -k netsvcs`（PID 6700），沒有 `-s <服務名>`，帶 SYSTEM 權杖，卻放在使用者的 session 1。6584 結束。
+    SYSTEM 權限的 6584 開啟 svchost 1204，以 CreateRemoteThread 注入，起始位址落在動態配置、不屬於任何模組的記憶體。被注入的 1204 接著開出 `svchost.exe -k netsvcs`（PID 6700），這個程序沒有 `-s <服務名>`，帶 SYSTEM 權杖卻放在使用者的 session 1。6584 隨後結束。
 
 10. **削弱 Defender（T+1.52～2.07 秒）**
 
-    被注入的 1204 透過 WMI 查詢 `ROOT\Microsoft\Windows\Defender` 的 `MSFT_MpPreference`，約 0.5 秒後 Defender 設定被改：排除 `C:\ProgramData`、5 個威脅等級的預設動作改為 6（允許）、鎖住介面。確切值見[持久化與規避](/nezumitori/research/persistence/)。
+    被注入的 1204 透過 WMI 查詢 `ROOT\Microsoft\Windows\Defender` 的 `MSFT_MpPreference`，約 0.5 秒後 Defender 設定遭到修改：排除 `C:\ProgramData`，5 個威脅等級的預設動作改為 6（允許），並鎖住介面。確切值見[持久化與規避](/nezumitori/research/persistence/)。
 
 11. **查詢 C2（T+1.68 秒）**
 
-    外殼 6700 查詢 `laoshu168[.]shop`，結果 1460（逾時；實驗 VM 沒有 DNS 伺服器）。之後 10 分鐘內 Sysmon 沒有再記到查詢，也沒有任何 TCP 連線。見 [C2](/nezumitori/research/c2/)。
+    外殼 6700 查詢 `laoshu168[.]shop`，結果為 1460（逾時，實驗 VM 沒有 DNS 伺服器）。之後 10 分鐘內 Sysmon 沒有再記到查詢，也沒有任何 TCP 連線，見 [C2](/nezumitori/research/c2/)。
 
 12. **側錄鍵盤（有按鍵時）**
 
-    T+9 分 52 秒，研究人員在 VM 內打字時，6700 建立 `C:\ProgramData\Microsoft OneDrive\setup\PRJ01S002006proc.hlp`，同時查詢 explorer 的程序資訊（取得前景視窗所屬的程式）。見[鍵盤側錄](/nezumitori/research/keylogger/)。
+    T+9 分 52 秒研究人員在 VM 內打字時，6700 建立 `C:\ProgramData\Microsoft OneDrive\setup\PRJ01S002006proc.hlp`，同時查詢 explorer 的程序資訊，藉此取得前景視窗所屬的程式，見[鍵盤側錄](/nezumitori/research/keylogger/)。
 
 </Steps>
 
@@ -139,21 +139,21 @@ services.exe
 被注入的是 Windows 的工作排程器服務本身，所以只結束外殼沒有用：
 
 - 結束 6700 後，1204 會在 **1 秒內**再開出一個 `svchost.exe -k netsvcs`，新程序馬上查詢 C2。實驗中重複多次，結果都一樣。
-- 刪除檔案與排程工作後重新開機，才會換掉被注入的服務。重新開機後外殼沒有再出現。
+- 要刪除檔案與排程工作後重新開機，才會換掉被注入的服務；重新開機後外殼沒有再出現。
 - 清除後到重新開機前，木馬仍在記憶體中執行，會把按鍵寫回側錄檔。
 
 細節見 [Payload](/nezumitori/research/payload/) 與[鍵盤側錄](/nezumitori/research/keylogger/)。
 
 ## 重新開機之後
 
-- 排程工作是開機觸發（`BootTrigger`），以 SYSTEM 執行安裝資料夾裡的 exe。依第一次執行時的行為，推論開機後會再次側載、注入工作排程器服務。**完整感染狀態下重新開機的行為，實驗中沒有觀察（未確認）**。
-- 安裝資料夾缺少 `Rainmeter.bin` 時，木馬不會再執行：實驗中刪除 `Rainmeter.bin` 後重新開機，沒有出現被注入的 svchost。一台實際感染電腦的隔離區也沒有 `Rainmeter.bin`，重新開機後木馬沒有在執行。
+- 排程工作是開機觸發（`BootTrigger`），以 SYSTEM 執行安裝資料夾裡的 exe。依第一次執行時的行為推論，開機後會再次側載並注入工作排程器服務，但**實驗中沒有觀察完整感染狀態下重新開機的行為（未確認）**。
+- 安裝資料夾缺少 `Rainmeter.bin` 時，木馬不會再執行。實驗中刪除 `Rainmeter.bin` 後重新開機，沒有出現被注入的 svchost；一台實際感染電腦的隔離區同樣沒有 `Rainmeter.bin`，重新開機後木馬也沒有在執行。
 
 ## 未確認的前提
 
 | 情況 | 狀態 |
 |---|---|
-| 使用者不是 Administrators 成員 | 未確認。UAC 繞過借用的是自動提權程式，實驗只測過管理員帳號、UAC 預設值 |
+| 使用者不是 Administrators 成員 | 未確認。UAC 繞過借用的是自動提權程式，實驗只測過管理員帳號搭配 UAC 預設值 |
 | UAC 設為「一律通知」 | 未確認 |
 | 不掛載 IMG，而是把裡面的檔案複製出來執行 | 未確認 |
 | 開啟 Defender 竄改防護 | 未確認能否擋下設定竄改 |

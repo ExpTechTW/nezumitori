@@ -1,13 +1,13 @@
 ---
 title: 載入器
-description: server_rs 如何借用改名的 Rainmeter 程式側載惡意 Rainmeter.dll，再由 Rainmeter.bin 的 shellcode 解壓並反射式載入最終 payload，以及各層的反分析設計。
+description: server_rs 借用改名的 Rainmeter 程式側載惡意 Rainmeter.dll、再由 Rainmeter.bin 的 shellcode 解壓並反射式載入最終 payload 的過程，以及各層的反分析設計。
 sidebar:
   order: 4
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-載入分三層：簽章有效的合法 exe 載入同目錄的惡意 `Rainmeter.dll`；DLL 讀取 `Rainmeter.bin` 並執行開頭的 shellcode；shellcode 以自訂的 Huffman 格式解壓 payload，在記憶體中以反射方式載入 `Server64.dll`。payload 從頭到尾不落地，記憶體中的映像沒有 `MZ`／`PE` 簽名。
+載入過程分成三層。簽章有效的合法 exe 先載入同目錄的惡意 `Rainmeter.dll`，DLL 再讀取 `Rainmeter.bin` 並執行開頭的 shellcode，最後由 shellcode 以自訂的 Huffman 格式解壓 payload，在記憶體中以反射方式載入 `Server64.dll`。payload 從頭到尾不會寫入磁碟，記憶體中的映像也沒有 `MZ`／`PE` 簽名。
 
 本頁依靜態分析撰寫，實驗中觀察到的部分另外註明。演算法只以文字與簡短虛擬碼描述，不提供解壓或解密程式。
 
@@ -25,12 +25,12 @@ import { Aside } from '@astrojs/starlight/components';
 實驗中，exe 啟動後 0.22～0.27 秒載入了 `E:\Rainmeter.dll`，Sysmon 記為未簽章。
 
 <Aside type="caution">
-這支 exe 本身不是惡意程式，正常安裝的 Rainmeter 也有同一個檔案。偵測應看位置與組合：`OriginalFilename = SkinInstaller.exe` 的程式從 Rainmeter 安裝目錄以外執行，並載入未簽章的 `Rainmeter.dll`。
+這支 exe 本身不是惡意程式，正常安裝的 Rainmeter 也有同一個檔案。偵測時要看位置與組合，也就是 `OriginalFilename = SkinInstaller.exe` 的程式從 Rainmeter 安裝目錄以外執行，並載入未簽章的 `Rainmeter.dll`。
 </Aside>
 
 ## Rainmeter.dll：Rust 側載載入器
 
-未簽章的 PE32+ DLL，匯出表內部名稱 `rustdll.dll`，2026-12-29 04:03:33 UTC 編譯。基本資訊見[樣本清單](/nezumitori/research/samples/)。
+這是未簽章的 PE32+ DLL，匯出表內部名稱為 `rustdll.dll`，編譯時間是 2026-12-29 04:03:33 UTC，基本資訊見[樣本清單](/nezumitori/research/samples/)。
 
 ### 匯出函式
 
@@ -46,8 +46,8 @@ import { Aside } from '@astrojs/starlight/components';
 | **8** | **`run`** | `0x3B2D1` | **Rainmeter `SkinInstaller.exe`（本案）** |
 | 9 | `vkEnumerateInstanceVersion` | `0xA2348` | Vulkan Loader（`vulkan-1.dll`） |
 
-- 8 個函式匯出都以完全相同的混淆序言開頭，不論被哪個宿主呼叫，都進入同一套載入邏輯。
-- 匯出名稱橫跨多家軟體，這是一支**通用型側載 DLL**：同一支 DLL 改名後，可以搭配不同的合法簽章程式重複使用。本案用的是 Rainmeter 的序號 8。
+- 8 個函式匯出都以完全相同的混淆序言開頭，不論被哪個宿主呼叫，都會進入同一套載入邏輯。
+- 匯出名稱橫跨多家軟體，可見這是**通用型側載 DLL**，同一支 DLL 改名後可以搭配不同的合法簽章程式重複使用；本案用的是 Rainmeter 的序號 8。
 
 ### 混淆與反分析
 
@@ -70,7 +70,7 @@ jmp  qword [rax + 0x20]                 ; 間接跳轉到真正的下一個區�
 
 | 手法 | 效果 |
 |---|---|
-| 間接控制流程 | 真正的執行路徑藏在加密跳轉表中，逆向工具無法直接還原控制流程圖 |
+| 間接控制流程 | 真正的執行路徑藏在加密跳躍表中，逆向工具無法直接還原控制流程圖 |
 | 讀取自身第一個位元組 | 在函式入口下軟體中斷點（`0xCC`）會改變讀到的值，流程因此錯亂 |
 | `IsDebuggerPresent` | 偵測除錯器 |
 | 字串混淆 | 幾乎沒有可讀字串 |
@@ -82,9 +82,9 @@ jmp  qword [rax + 0x20]                 ; 間接跳轉到真正的下一個區�
 | `GetModuleHandleExW`、`GetModuleFileNameW`、`GetFullPathNameW` | 取得自身所在目錄，組出 `Rainmeter.bin` 的路徑 |
 | `CreateFileW`、`ntdll!NtReadFile`、`GetFileInformationByHandle(Ex)` | 開啟並讀取 `Rainmeter.bin` |
 | `VirtualAlloc`、`VirtualProtect` | 配置記憶體、複製 shellcode、改為可執行 |
-| `Sleep` | 延遲執行（可能用於規避沙箱） |
+| `Sleep` | 延遲執行（可能用來規避沙箱） |
 
-shellcode 入口接受一個參數（`rcx`），DLL 呼叫時傳入。因為混淆嚴重，以上流程是依匯入函式與 shellcode 的介面推論的，沒有逐條指令追完。實驗中從載入 DLL 到 payload 的第一個動作（開出 `winver.exe`）只隔約 0.26 秒，沒有觀察到長時間的延遲。
+shellcode 入口接受一個參數（`rcx`），由 DLL 呼叫時傳入。因為混淆嚴重，以上流程是依匯入函式與 shellcode 的介面推論，沒有逐條指令追完。實驗中從載入 DLL 到 payload 的第一個動作（開出 `winver.exe`）只隔約 0.26 秒，沒有觀察到長時間的延遲。
 
 ## Rainmeter.bin：shellcode 反射式載入器
 
@@ -99,7 +99,7 @@ shellcode 入口接受一個參數（`rcx`），DLL 呼叫時傳入。因為混�
 | `0x114C` | 4 | 解壓後大小（uint32 BE）＝ 696,320 |
 | `0x1150` | 其餘 | Huffman 位元流（MSB 優先） |
 
-檔案開頭是 `48 89 4C 24 08`（`mov [rsp+8], rcx`）。`0x48` 符合 zlib CMF 格式（CM=8，deflate），`0x4889` = 18569 = 31 × 599 又剛好通過 zlib 標頭的 mod-31 檢查，所以 `file` 誤判為 `zlib compressed data`。用 zlib 解壓會失敗（`invalid code lengths set`）。
+檔案開頭是 `48 89 4C 24 08`（`mov [rsp+8], rcx`）。`0x48` 符合 zlib CMF 格式（CM=8，deflate），而 `0x4889` = 18569 = 31 × 599，剛好通過 zlib 標頭的 mod-31 檢查，所以 `file` 會誤判為 `zlib compressed data`；實際用 zlib 解壓則會失敗（`invalid code lengths set`）。
 
 ### 入口
 
@@ -114,14 +114,14 @@ shellcode 入口接受一個參數（`rcx`），DLL 呼叫時傳入。因為混�
 
 ### API 解析：ROR13 雜湊
 
-函式 `0x750` 走訪 PEB（`gs:[0x60]`）→ `Ldr` → `InMemoryOrderModuleList`，讀取每個模組的匯出目錄並計算：
+函式 `0x750` 從 PEB（`gs:[0x60]`）經 `Ldr` 走訪 `InMemoryOrderModuleList`，讀取每個模組的匯出目錄，並依下列公式計算雜湊：
 
 ```text
 hash = ROR13_upper(匯出目錄中的模組名稱) + ROR13_upper(函式名稱)
 ROR13_upper(s)：h = 0；對每個字元 c：h = ror32(h, 13)；h += (c >= 'a' ? c - 0x20 : c)
 ```
 
-模組名稱取自 DLL 匯出目錄的 `Name` 欄位（不是 LDR 的 `BaseDllName`），並轉為大寫參與運算。shellcode 中沒有任何 API 名稱字串。
+模組名稱取自 DLL 匯出目錄的 `Name` 欄位（不是 LDR 的 `BaseDllName`），轉成大寫後參與運算。shellcode 中沒有任何 API 名稱字串。
 
 | 雜湊值 | 解析結果 | 用途 |
 |---|---|---|
@@ -143,18 +143,18 @@ ROR13_upper(s)：h = 0；對每個字元 c：h = ror32(h, 13)；h += (c >= 'a' ?
 | `byte[7]` | `0xFF` |
 | 8 個位元組總和 | `0x708` |
 
-本樣本的標記位於偏移 `0xD40`（`FE FA 54 FF FF C7 F8 FF`）。中間 5 個位元組不固定，只要總和符合即可，所以其他建置的標記可能不同。
+本樣本的標記在偏移 `0xD40`（`FE FA 54 FF FF C7 F8 FF`）。中間 5 個位元組不固定，只要總和符合就行，所以其他建置的標記可能不同。
 
-### 解壓：自訂 Huffman 格式（函式 `0x49C`）
+### 自訂 Huffman 格式解壓（函式 `0x49C`）
 
 1. 讀取標記後 4 bytes 的壓縮長度，資料區從標記後第 12 個位元組開始。
 2. 讀取 256 個 big-endian uint32 頻率。頻率總和必須等於資料區 `+0x400` 處的解壓大小，否則中止。
 3. 配置 `0x5008` bytes 的工作區：節點池（最多 `0x200` 個節點，每個 24 bytes，內容為符號、頻率、左右子節點指標），加上 4096 項 × 2 bytes 的 12-bit 快速查表。
-4. 建樹：頻率非 0 的符號依序推入最小堆積，每次取出兩個最小節點合併。先取出的當左子（位元 0），後取出的當右子（位元 1），合併節點的符號值為 -1。只有一種符號時，另建一個只有左子的根節點。
+4. 建樹時，頻率非 0 的符號依序推入最小堆積，每次取出兩個最小節點合併。先取出的當左子（位元 0），後取出的當右子（位元 1），合併節點的符號值為 -1。只有一種符號時，另建一個只有左子的根節點。
 5. 由樹產生 12-bit 查表（項目格式為「符號＋碼長 × 256」）；碼長超過 12 bits 時改為逐位元走樹。
 6. 從資料區 `+0x404` 開始以 MSB 優先讀取位元流，直到輸出達到指定大小。
 
-本樣本解壓結果：558,462 → 696,320 bytes。壓縮後的 payload 熵約 7.7，靜態掃描看不到內含的 PE。
+本樣本從 558,462 bytes 解壓為 696,320 bytes。壓縮後的 payload 熵約 7.7，靜態掃描看不到內含的 PE。
 
 ### 反射式 PE 載入（主函式 `0xA24`）
 
@@ -180,17 +180,17 @@ ROR13_upper(s)：h = 0；對每個字元 c：h = ror32(h, 13)；h += (c >= 'a' ?
 |---|---|---|
 | IMG | ISO 掛載不延續 MOTW；DLL 與 BIN 設隱藏旗標 | 不觸發 SmartScreen；受害者只看到一個 exe |
 | exe | 簽章有效的合法程式 | 執行的主程式看起來可信 |
-| DLL | 加密跳轉表、自讀程式碼位元組、`IsDebuggerPresent`、字串混淆 | 妨礙逆向與除錯 |
+| DLL | 加密跳躍表、自讀程式碼位元組、`IsDebuggerPresent`、字串混淆 | 妨礙逆向與除錯 |
 | BIN | 不配置 RWX 記憶體：先配置 RW，再依節區設定 RX／R／RW | 避開「RWX 記憶體」類的偵測 |
 | BIN | 透過 ntdll 的 `Zw*` 匯出函式呼叫系統服務 | 略過 kernel32 層（不是 direct syscall，使用者模式掛鉤仍可能攔截） |
 | BIN | API 雜湊、自訂壓縮格式 | 沒有 API 名稱字串，沒有 zlib／LZ 特徵 |
-| BIN | 解壓緩衝區用完即釋放 | 記憶體中只留下已映射、標頭被抹除的映像 |
+| BIN | 解壓緩衝區用完就釋放 | 記憶體中只留下已映射、標頭被抹除的映像 |
 | payload | 抹除 `MZ`／`PE` 簽名 | 躲過以 `MZ`、`PE\0\0` 搜尋注入映像的記憶體掃描 |
 
 ## 記憶體中的痕跡
 
 - 私有、可執行的記憶體區段，開頭沒有 `MZ`，但 `e_lfanew`（`0x3C`）指向有效的 COFF 標頭（Machine `0x8664`）。
-- 實驗中，注入工作排程器服務的遠端執行緒起始位址位於動態配置、不屬於任何模組的記憶體；外殼 svchost 開啟 taskmgr 時的呼叫堆疊為 `UNKNOWN`。
+- 實驗中，注入工作排程器服務的遠端執行緒，起始位址落在動態配置、不屬於任何模組的記憶體；外殼 svchost 開啟 taskmgr 時的呼叫堆疊為 `UNKNOWN`。
 - 偵測規則見[偵測](/nezumitori/research/detection/)。
 
 ## 未確認

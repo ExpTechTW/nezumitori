@@ -1,6 +1,6 @@
 ---
-title: 下載與準備
-description: 從 GitHub 下載 nezumitori-server-rs.exe，處理瀏覽器與 Windows 的警告，並核對檔案。
+title: 下載工具
+description: 從 GitHub 下載 nezumitori-server-rs.exe，處理瀏覽器和 Windows 的警告，並核對檔案雜湊。
 sidebar:
   order: 2
 ---
@@ -9,59 +9,59 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 import Shot from '../../../components/Shot.astro';
 import downloads from '../../../assets/screens/01-downloads.png';
 
-工具只有一個檔案：`nezumitori-server-rs.exe`，大約 14 MB，不需要安裝。
+工具只有 `nezumitori-server-rs.exe` 一個檔案，大約 14 MB，不需要安裝。
 
-<Aside type="tip" title="懷疑中毒的電腦，最好用另一台電腦下載">
-木馬會記錄鍵盤，也能遠端控制。用另一台電腦下載，再用隨身碟複製過去，可以避免在中毒的電腦上登入任何網站。
+<Aside type="tip" title="懷疑中毒的電腦，建議用另一台電腦下載">
+木馬會記錄鍵盤，也能遠端控制電腦。用另一台電腦下載後再用隨身碟複製過去，就不必在中毒的電腦上登入任何網站。
 </Aside>
 
 ## 下載
 
 <Steps>
 
-1. 開啟 [GitHub 最新版本頁面](https://github.com/ExpTechTW/nezumitori/releases/latest)。頁面上方的說明寫有這個版本的 SHA-256，下一節核對會用到。
+1. 打開 [GitHub 最新版本頁面](https://github.com/ExpTechTW/nezumitori/releases/latest)。頁面上方的說明附有這個版本的 SHA-256，核對檔案時會用到。
 
-2. 往下捲到 **Assets**，按 `nezumitori-server-rs.exe` 下載。不要下載 `Source code`，那是給程式設計師的原始碼。
+2. 往下捲到 **Assets**，按 `nezumitori-server-rs.exe` 下載。`Source code` 是給程式設計師的原始碼，不需要下載。
 
-   也可以直接按這裡下載最新版：[nezumitori-server-rs.exe](https://github.com/ExpTechTW/nezumitori/releases/latest/download/nezumitori-server-rs.exe)。
+   也可以直接下載最新版的 [nezumitori-server-rs.exe](https://github.com/ExpTechTW/nezumitori/releases/latest/download/nezumitori-server-rs.exe)。
 
-3. 下載完成後，檔案通常在「下載」資料夾：
+3. 下載完成後，檔案通常在「下載」資料夾。
 
-	<Shot src={downloads} alt="檔案總管的下載資料夾，裡面有 nezumitori-server-rs" caption="檔案總管的「下載」資料夾。圖示是藍色盾牌加勾；右下角的小盾牌是 Windows 加的，表示執行時需要系統管理員權限。" />
+   <Shot src={downloads} alt="檔案總管的下載資料夾，裡面有 nezumitori-server-rs" caption="檔案總管的「下載」資料夾。藍色盾牌加勾是工具的圖示，右下角的小盾牌是 Windows 加上的，表示執行時需要系統管理員權限。" />
 
 </Steps>
 
-## 瀏覽器或 Windows 跳出警告時
+## 瀏覽器或 Windows 的警告
 
-這個工具沒有付費購買數位簽章，而且檔案裡含有木馬的特徵字串（用來比對），所以有些瀏覽器與防毒軟體會提醒你。**只要檔案是從上面的 GitHub 頁面下載的**，可以照下表處理（訊息的實際文字可能因版本不同而略有差異）：
+工具沒有購買數位簽章，檔案裡也含有用來比對的木馬特徵字串，所以部分瀏覽器和防毒軟體會跳出提醒。只要檔案是從上面的 GitHub 頁面下載，就可以照下表處理，實際文字可能因版本略有不同。
 
-| 出現的訊息 | 怎麼做 |
+| 出現的訊息 | 處理方式 |
 |---|---|
-| Edge：「通常不會下載 nezumitori-server-rs.exe」 | 把滑鼠移到這一列，按「…」→「保留」→「顯示更多」→「仍要保留」 |
-| Chrome：「這個檔案不常被下載」 | 按「保留」 |
-| 藍色視窗「Windows 已保護您的電腦」（SmartScreen） | 按「其他資訊」→「仍要執行」 |
-| 防毒軟體把檔案刪掉或隔離 | 先核對雜湊（見下方），確認無誤再把檔案加到防毒軟體的例外；不確定時請找資訊人員 |
+| Edge 顯示「通常不會下載 nezumitori-server-rs.exe」 | 把滑鼠移到這一列，按「…」並選「保留」，再按「顯示更多」和「仍要保留」 |
+| Chrome 顯示「這個檔案不常被下載」 | 按「保留」 |
+| 藍色的「Windows 已保護您的電腦」視窗（SmartScreen） | 按「其他資訊」，再按「仍要執行」 |
+| 防毒軟體刪除或隔離檔案 | 先[核對檔案](/nezumitori/guide/download/#核對檔案)，確認無誤再把檔案加入防毒軟體的例外清單；不確定時請找資訊人員 |
 
-<Aside type="caution">
-不要從其他網站、通訊軟體轉傳的連結下載「nezumitori」。攻擊者也可能假冒工具散布木馬。
+<Aside type="caution" title="只從 GitHub 下載">
+不要從其他網站或通訊軟體轉傳的連結下載 nezumitori，攻擊者也可能假冒這個工具散布木馬。
 </Aside>
 
-## 核對檔案（建議）
+## 核對檔案
 
-每個 Release 的說明裡都附有 SHA-256 雜湊值，像一個檔案的指紋。核對一致，就代表檔案沒有被調包。
+每個版本的說明都附有 SHA-256 雜湊值，就像檔案的指紋。核對結果一致，代表檔案沒有被調包。這一步不是必要，但建議做。
 
 <Steps>
 
-1. 在「下載」資料夾的空白處，按住 <kbd>Shift</kbd> 再按滑鼠右鍵，選「在這裡開啟 PowerShell 視窗」（Windows 11 是「在終端中開啟」）。
+1. 在「下載」資料夾的空白處按住 <kbd>Shift</kbd> 再按滑鼠右鍵，選「在這裡開啟 PowerShell 視窗」，Windows 11 則是「在終端機中開啟」。
 
 2. 貼上下面這一行，按 <kbd>Enter</kbd>：
 
-	```powershell
-	Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
-	```
+   ```powershell
+   Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
+   ```
 
-3. 把 `Hash` 那一欄和 Release 頁面上的值比對，每一個字都要相同（大小寫不重要）。
+3. 拿 `Hash` 欄位的值和版本頁面上的值比對，每個字元都要相同，大小寫不影響。
 
 </Steps>
 
-準備好了，接著做[第 1 步：檢查](/nezumitori/guide/check/)。
+準備好之後，接著[檢查電腦](/nezumitori/guide/check/)。
