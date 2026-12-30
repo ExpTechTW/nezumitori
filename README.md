@@ -93,6 +93,8 @@ bun run build    # 輸出到 site/dist/，同時檢查所有站內連結
 
 推送到 `main` 且 `site/` 有變動時，GitHub Actions 會自動建置並部署到 GitHub Pages。
 
+分享預覽用的圖放在 `site/public/og/`（首頁、使用教學、研究報告各一張），哪一頁用哪張由 `site/src/routeData.ts` 決定。改了卡片上的文字後，在 `site/` 執行 `node scripts/make-og.mjs` 重新產生並 commit，這一步需要本機的 Chrome 或 Chromium。
+
 ## 授權與免責
 
 本專案以 [GNU Affero General Public License v3.0（AGPL-3.0-only）](LICENSE) 釋出。視窗介面使用 [Slint](https://slint.dev)，採用 Slint 免權利金授權（Royalty-free License 2.0），因此程式的「關於」視窗會顯示 Slint 的標誌。

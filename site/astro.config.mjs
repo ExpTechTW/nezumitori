@@ -18,10 +18,12 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'nezumitori',
-			description: '針對特定 Windows 遠控木馬的排查、清除與監看工具。第一個支援的是 server_rs。',
+			description: '針對特定 Windows 遠控木馬的檢查、清除與監看工具，第一個支援的是 server_rs。',
 			logo: { src: './src/assets/logo.svg', alt: 'nezumitori' },
 			favicon: '/favicon.svg',
 			components: { Hero: './src/components/Hero.astro' },
+			// 分享預覽的圖與 og 標籤（src/routeData.ts）
+			routeMiddleware: './src/routeData.ts',
 			defaultLocale: 'root',
 			locales: { root: { label: '繁體中文', lang: 'zh-TW' } },
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/ExpTechTW/nezumitori' }],
