@@ -19,6 +19,9 @@ hero:
 ---
 
 import { Card, CardGrid, LinkCard, Steps } from '@astrojs/starlight/components';
+import IntroPanel from '../../components/IntroPanel.astro';
+
+<IntroPanel />
 
 ## 你可能需要這個工具，如果…
 
@@ -60,10 +63,6 @@ server_rs 是一隻遠端控制木馬，躲在 `C:\ProgramData\Microsoft OneDriv
 - 關掉 Windows Defender 對它的檢查，並且每次開機自動執行。
 
 所以清除之後，還要用**另一台乾淨的裝置**更改密碼。做法見[清除之後要做的事](/nezumitori/guide/after/)。
-
-## 作者的話
-
-> 我是 whes1015。身邊有人的電腦中了這隻木馬，所以我做了這個工具。我還在上課，會利用課餘時間盡全力維護。如果你拿到新的木馬樣本，歡迎寄到 [whes1015@gmail.com](mailto:whes1015@gmail.com)，寄送方式見[回報與聯絡](/nezumitori/guide/contact/)。
 
 <CardGrid>
 	<LinkCard title="使用教學" description="給一般使用者：從下載到清除，每一步都有截圖。" href="/nezumitori/guide/" />
