@@ -181,3 +181,25 @@ body {
 .sl-markdown-content td code {
 	overflow-wrap: anywhere;
 }
+
+/* 中文標題平均斷行，避免最後一行只剩一兩個字 */
+.sl-markdown-content :is(h1, h2, h3, h4, .sl-heading-wrapper),
+h1#_top {
+	text-wrap: balance;
+}
+
+/* 手機：表格欄位保留最小寬度，放不下時左右滑動，不把程式碼擠成一字一行 */
+@media (max-width: 50rem) {
+	.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+		min-width: 7.5rem;
+		font-size: 0.9375rem;
+	}
+	.nz-shot figcaption::after {
+		content: '（點圖片可放大）';
+	}
+}
+
+.nz-shot a {
+	display: block;
+	cursor: zoom-in;
+}

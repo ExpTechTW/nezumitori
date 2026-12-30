@@ -1,0 +1,288 @@
+---
+/**
+ * 首頁右側的示意圖：仿通訊軟體群組對話，呈現使用者實際會收到的釣魚壓縮檔。
+ * 檔名與大小是實際看過的第 1 批樣本（797,929 bytes）；寄件人、對話內容與時間都是示意。
+ * 不使用任何通訊軟體的商標或圖示，只借用對話框的配色與版面。
+ */
+---
+
+<figure class="nz-chat" aria-label="示意圖：在 LINE 群組收到釣魚壓縮檔的對話">
+	<div class="nz-chat__phone">
+		<div class="nz-chat__bar">
+			<span class="nz-chat__back" aria-hidden="true">‹</span>
+			<span class="nz-chat__title">公司群組（28）</span>
+			<span class="nz-chat__tools" aria-hidden="true">
+				<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></svg>
+				<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+			</span>
+		</div>
+
+		<div class="nz-chat__body">
+			<div class="nz-chat__day">今天</div>
+
+			<div class="nz-chat__msg nz-chat__msg--in">
+				<div class="nz-chat__avatar" aria-hidden="true">行</div>
+				<div class="nz-chat__col">
+					<div class="nz-chat__sender">行政部</div>
+					<div class="nz-chat__row">
+						<p class="nz-chat__bubble">各位同仁：本期違規違紀人員稽查名單已公示，手機無法開啟，請在電腦端查閱。</p>
+						<time>上午 9:41</time>
+					</div>
+					<div class="nz-chat__row">
+						<div class="nz-chat__file">
+							<span class="nz-chat__fileicon" aria-hidden="true">
+								<svg viewBox="0 0 24 24"><path d="M6 2.5h8l4.5 4.5v14.5H6z" /><path d="M14 2.5V7h4.5" /><path d="M10 5h2M10 8h2M10 11h2M10 14h2" /></svg>
+								<b>ZIP</b>
+							</span>
+							<span class="nz-chat__filetext">
+								<strong>2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip</strong>
+								<small>大小：779.2 KB</small>
+							</span>
+						</div>
+						<time>上午 9:41</time>
+					</div>
+				</div>
+			</div>
+
+			<div class="nz-chat__msg nz-chat__msg--out">
+				<div class="nz-chat__row">
+					<time>已讀 12<br />上午 9:45</time>
+					<p class="nz-chat__bubble nz-chat__bubble--out">手機打不開，我回座位用電腦看</p>
+				</div>
+			</div>
+		</div>
+
+		<div class="nz-chat__trap" role="note">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18v.5" /></svg>
+			<span><b>這就是陷阱：</b>手機打不開，是因為裡面是 Windows 程式。用電腦打開、點兩下，木馬就裝進去了。</span>
+		</div>
+	</div>
+	<figcaption>示意圖。檔名是實際看過的，寄件人與對話內容為示意。</figcaption>
+</figure>
+
+<style>
+	.nz-chat {
+		margin: 0;
+		width: min(100%, 23rem);
+		margin-inline: auto;
+		font-family: var(--font-sans);
+	}
+
+	.nz-chat__phone {
+		overflow: hidden;
+		border: 1px solid var(--border);
+		border-radius: 1.5rem;
+		background: #8cabd8;
+		box-shadow: var(--shadow-md), 0 24px 48px -24px hsl(var(--shadow-color) / 0.35);
+	}
+
+	.nz-chat__bar {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.7rem 0.9rem;
+		background: #f6f7f9;
+		color: #111;
+		border-bottom: 1px solid rgb(0 0 0 / 0.08);
+	}
+
+	.nz-chat__back {
+		font-size: 1.6rem;
+		line-height: 1;
+		color: #333;
+	}
+
+	.nz-chat__title {
+		flex: 1;
+		font-weight: 700;
+		font-size: 0.95rem;
+	}
+
+	.nz-chat__tools {
+		display: flex;
+		gap: 0.6rem;
+	}
+
+	.nz-chat__tools svg {
+		width: 1.15rem;
+		height: 1.15rem;
+		fill: none;
+		stroke: #333;
+		stroke-width: 2;
+		stroke-linecap: round;
+	}
+
+	.nz-chat__body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		padding: 0.9rem 0.8rem 1rem;
+	}
+
+	.nz-chat__day {
+		align-self: center;
+		padding: 0.15rem 0.7rem;
+		border-radius: 999px;
+		background: rgb(0 0 0 / 0.18);
+		color: #fff;
+		font-size: 0.72rem;
+	}
+
+	.nz-chat__msg {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.nz-chat__msg--out {
+		justify-content: flex-end;
+	}
+
+	.nz-chat__avatar {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 2.2rem;
+		height: 2.2rem;
+		border-radius: 50%;
+		background: #5b6b84;
+		color: #fff;
+		font-size: 0.85rem;
+		font-weight: 700;
+	}
+
+	.nz-chat__col {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		min-width: 0;
+	}
+
+	.nz-chat__sender {
+		color: #1d2a3d;
+		font-size: 0.72rem;
+	}
+
+	.nz-chat__row {
+		display: flex;
+		align-items: flex-end;
+		gap: 0.35rem;
+	}
+
+	.nz-chat__row time {
+		flex: none;
+		color: #2b3a52;
+		font-size: 0.62rem;
+		line-height: 1.3;
+		text-align: end;
+	}
+
+	.nz-chat__bubble {
+		margin: 0;
+		max-width: 14.5rem;
+		padding: 0.5rem 0.75rem;
+		border-radius: 1.1rem;
+		border-top-left-radius: 0.35rem;
+		background: #fff;
+		color: #111;
+		font-size: 0.82rem;
+		line-height: 1.5;
+	}
+
+	.nz-chat__bubble--out {
+		border-top-left-radius: 1.1rem;
+		border-top-right-radius: 0.35rem;
+		background: #8de055;
+	}
+
+	.nz-chat__file {
+		display: flex;
+		gap: 0.6rem;
+		align-items: center;
+		max-width: 15.5rem;
+		padding: 0.65rem 0.75rem;
+		border-radius: 1rem;
+		background: #fff;
+		color: #111;
+	}
+
+	.nz-chat__fileicon {
+		position: relative;
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 2.6rem;
+		height: 2.6rem;
+		border-radius: 0.6rem;
+		background: #eef1f5;
+	}
+
+	.nz-chat__fileicon svg {
+		width: 1.6rem;
+		height: 1.6rem;
+		fill: none;
+		stroke: #6b7a90;
+		stroke-width: 1.4;
+		stroke-linejoin: round;
+	}
+
+	.nz-chat__fileicon b {
+		position: absolute;
+		bottom: 0.15rem;
+		padding: 0 0.2rem;
+		border-radius: 0.2rem;
+		background: #d64545;
+		color: #fff;
+		font-size: 0.5rem;
+		letter-spacing: 0.02em;
+	}
+
+	.nz-chat__filetext {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		min-width: 0;
+	}
+
+	.nz-chat__filetext strong {
+		font-size: 0.8rem;
+		font-weight: 600;
+		line-height: 1.4;
+		word-break: break-all;
+	}
+
+	.nz-chat__filetext small {
+		color: #6b7a90;
+		font-size: 0.68rem;
+	}
+
+	.nz-chat__trap {
+		display: flex;
+		gap: 0.5rem;
+		align-items: flex-start;
+		padding: 0.75rem 0.9rem;
+		background: #fff4e5;
+		color: #7a3d00;
+		font-size: 0.8rem;
+		line-height: 1.55;
+		border-top: 1px solid rgb(0 0 0 / 0.08);
+	}
+
+	.nz-chat__trap svg {
+		flex: none;
+		width: 1.1rem;
+		height: 1.1rem;
+		margin-top: 0.15rem;
+		fill: none;
+		stroke: #c2410c;
+		stroke-width: 2;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+	}
+
+	.nz-chat figcaption {
+		margin-top: 0.6rem;
+		color: var(--sl-color-gray-3);
+		font-size: 0.75rem;
+		text-align: center;
+	}
+</style>

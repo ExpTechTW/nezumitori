@@ -1,0 +1,176 @@
+---
+/**
+ * 取代 Starlight 的首頁 Hero：左邊是警示標籤、標題、實際看過的釣魚檔名、說明與按鈕，右邊是仿通訊軟體的對話示意圖。
+ * 標題、說明與按鈕仍寫在 index.mdx 的 hero 欄位；檔名清單在這裡維護，新批次出現時一起更新研究報告的「變種」頁。
+ */
+import { LinkButton } from '@astrojs/starlight/components';
+import LureChat from './LureChat.astro';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+
+const lures = [
+	{ name: '2026年第四期違規違紀人員稽查名單公示，請在電腦端查閱.zip', note: '' },
+	{ name: '2026年第二期違規違紀人員…', note: '完整檔名未確認' },
+	{ name: '稅務審查通告…', note: '完整檔名未確認' },
+];
+---
+
+<div class="nz-hero">
+	<div class="nz-hero__copy">
+		<span class="nz-hero__eyebrow">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18v.5" /></svg>
+			釣魚檔案警示：透過 LINE、Email 等管道散布
+		</span>
+		<h1 id="_top" data-page-title set:html={title} />
+		<ul class="nz-hero__lures" aria-label="實際看過的檔名">
+			{
+				lures.map((l) => (
+					<li>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M6 2.5h8l4.5 4.5v14.5H6z" />
+							<path d="M14 2.5V7h4.5" />
+							<path d="M10 5h2M10 8h2M10 11h2M10 14h2" />
+						</svg>
+						<span>
+							{l.name}
+							{l.note && <small>（{l.note}）</small>}
+						</span>
+					</li>
+				))
+			}
+		</ul>
+		{tagline && <p class="nz-hero__tagline" set:html={tagline} />}
+		{
+			actions.length > 0 && (
+				<div class="nz-hero__actions">
+					{actions.map(({ attrs: { class: className, ...attrs } = {}, icon, link: href, text, variant }) => (
+						<LinkButton {href} {variant} icon={icon?.name} class:list={[className]} {...attrs}>
+							{text}
+							{icon?.html && <Fragment set:html={icon.html} />}
+						</LinkButton>
+					))}
+				</div>
+			)
+		}
+	</div>
+	<LureChat />
+</div>
+
+<style>
+	.nz-hero {
+		display: grid;
+		grid-template-columns: 100%;
+		gap: 2.5rem;
+		align-items: center;
+		padding-block: 1.5rem 2rem;
+	}
+
+	.nz-hero__copy {
+		display: flex;
+		flex-direction: column;
+		gap: 1.1rem;
+		align-items: flex-start;
+	}
+
+	.nz-hero__eyebrow {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.3rem 0.8rem;
+		border-radius: 999px;
+		background: color-mix(in oklab, var(--tone-red) 12%, transparent);
+		color: var(--tone-red);
+		font-size: var(--sl-text-sm);
+		font-weight: 600;
+	}
+
+	.nz-hero__eyebrow svg {
+		width: 1rem;
+		height: 1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+	}
+
+	h1 {
+		margin: 0;
+		font-size: clamp(1.75rem, calc(0.6rem + 3.2vw), 2.75rem);
+		line-height: 1.25;
+		font-weight: 700;
+		color: var(--sl-color-white);
+	}
+
+	/* 標題分兩段：寬度夠時各佔一行，不夠時段內平均斷行，避免剩一個字掉到下一行 */
+	h1 :global(span) {
+		display: inline-block;
+		text-wrap: balance;
+	}
+
+	.nz-hero__lures {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		width: 100%;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.nz-hero__lures li {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+		margin: 0;
+		padding: 0.55rem 0.8rem;
+		border: 1px solid var(--border);
+		border-radius: 0.7rem;
+		background: var(--card);
+		color: var(--sl-color-white);
+		font-size: var(--sl-text-base);
+		font-weight: 600;
+		line-height: 1.45;
+		word-break: break-all;
+	}
+
+	.nz-hero__lures svg {
+		flex: none;
+		width: 1.25rem;
+		height: 1.25rem;
+		margin-top: 0.05rem;
+		fill: none;
+		stroke: var(--tone-red);
+		stroke-width: 1.6;
+		stroke-linejoin: round;
+	}
+
+	.nz-hero__lures small {
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-xs);
+		font-weight: 400;
+	}
+
+	.nz-hero__tagline {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+		font-size: clamp(var(--sl-text-base), calc(0.4rem + 1vw), var(--sl-text-lg));
+		line-height: 1.75;
+	}
+
+	.nz-hero__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1rem 2rem;
+		align-items: center;
+	}
+
+	@media (min-width: 50rem) {
+		.nz-hero {
+			grid-template-columns: 3fr 2fr;
+			gap: 3rem;
+			padding-block: clamp(2rem, calc(1rem + 6vmin), 5rem);
+		}
+	}
+</style>

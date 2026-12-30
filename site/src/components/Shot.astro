@@ -1,7 +1,7 @@
 ---
 /**
  * 畫面截圖：外框、陰影與圖說。截圖來自隔離實驗室的 Windows 10 VM（1280×800，裁掉工作列）。
- * 用法：<Shot src={idle} alt="…" caption="…" />
+ * 用法：<Shot src={idle} alt="…" caption="…" />。點圖片會開啟原尺寸，手機上看得清楚。
  */
 import type { ImageMetadata } from 'astro';
 import { Image } from 'astro:assets';
@@ -16,6 +16,8 @@ const { src, alt, caption } = Astro.props;
 ---
 
 <figure class="nz-shot">
-	<Image src={src} alt={alt} widths={[640, 960, src.width]} sizes="(min-width: 72rem) 760px, 100vw" />
+	<a href={src.src} target="_blank" rel="noopener" aria-label={`開啟原尺寸圖片：${alt}`}>
+		<Image src={src} alt={alt} widths={[640, 960, src.width]} sizes="(min-width: 72rem) 760px, 100vw" />
+	</a>
 	{caption && <figcaption>{caption}</figcaption>}
 </figure>
