@@ -142,7 +142,7 @@ pub fn run(opts: Options, demo: Option<Vec<Finding>>) -> i32 {
     let out_dir = opts.out.clone().unwrap_or_else(|| ctx.default_out_dir());
     let interactive = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     let mut remediate = opts.remediate;
-    say(Some(Color::White), &format!("server_rs 排查工具 {TOOL_VERSION}"));
+    say(Some(Color::White), &format!("nezumitori-server-rs {TOOL_VERSION}"));
     say(
         None,
         &format!(
@@ -208,7 +208,7 @@ pub fn run(opts: Options, demo: Option<Vec<Finding>>) -> i32 {
     say(None, &format!("共花費 {} 秒", started.elapsed().as_secs()));
     if do_reboot {
         say(Some(Color::Yellow), "10 秒後重新開機…");
-        if let Err(e) = sys::reboot("server_rs 排查工具：清除完成，重新開機以清掉記憶體中的木馬", 10) {
+        if let Err(e) = sys::reboot("nezumitori：清除完成，重新開機以清掉記憶體中的木馬", 10) {
             say(Some(Color::Red), &format!("無法重新開機：{e}"));
         }
         return exit;
@@ -226,7 +226,7 @@ pub fn pause() {
 /// 給 --help 用。
 pub fn usage() -> String {
     format!(
-        "server_rs 排查工具 {TOOL_VERSION}\n\
+        "nezumitori-server-rs {TOOL_VERSION}（server_rs 遠控木馬檢查與清除工具）\n\
          \n\
          用法：nezumitori-server-rs.exe [選項]\n\
          \n\

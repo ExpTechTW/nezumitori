@@ -104,7 +104,7 @@ pub fn verdict(findings: &[Finding]) -> Verdict {
         return Verdict {
             code: 2,
             mem_only: true,
-            text: "記憶體中仍有木馬：被注入的系統服務會重新開出木馬外殼。沒有找到木馬檔案或排程工作，請立刻重新開機，開機後再執行一次排查",
+            text: "記憶體中仍有木馬：被注入的系統服務會重新開出木馬外殼。沒有找到木馬檔案或排程工作，請立刻重新開機，開機後再檢查一次",
         };
     }
     if high_cur > 0 {

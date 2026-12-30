@@ -37,5 +37,5 @@ detection:
   condition: selection_id and (selection_name or selection_content)
 falsepositives:
   - 目前沒有已知的正常軟體使用這個工作名稱或這個資料夾
-  - 排查工具清除木馬時刪除工作，會產生 4699
+  - nezumitori 清除木馬時刪除工作，會產生 4699
 level: high

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="ServerRsTriage" version="2.1.1.0" processorArchitecture="amd64"/>
-  <description>server_rs triage and removal tool</description>
+  <assemblyIdentity type="win32" name="ExpTechTW.Nezumitori.ServerRs" version="2.1.2.0" processorArchitecture="amd64"/>
+  <description>nezumitori: server_rs detection, removal and monitoring tool</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>

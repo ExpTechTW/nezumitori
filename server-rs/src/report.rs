@@ -70,7 +70,7 @@ pub fn header_line(ctx: &Ctx) -> String {
 
 pub fn report_lines(ctx: &Ctx, phase: &str, res: &DetectResult, os: Option<&(String, String, String)>) -> (Verdict, Vec<String>) {
     let v = verdict(&res.findings);
-    let mut lines = vec![format!("server_rs 排查報告（{}）", phase_name(phase)), header_line(ctx)];
+    let mut lines = vec![format!("nezumitori：server_rs 檢查報告（{}）", phase_name(phase)), header_line(ctx)];
     if let Some((cap, ver, boot)) = os {
         lines.push(format!("系統 {cap} {ver}，上次開機 {boot}"));
     }

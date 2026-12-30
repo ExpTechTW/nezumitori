@@ -5,7 +5,7 @@ description: |
   server_rs 透過 WMI MSFT_MpPreference 把 C:\ProgramData 加進 Defender 的排除路徑，Defender 記下事件 5007，
   New Value 為 HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\ProgramData = 0x0。
   只比對整個 C:\ProgramData（後面可接一個反斜線），不比對子資料夾：一台實際感染的電腦上，
-  某套正常的商用軟體排除了 C:\ProgramData 底下的子資料夾，舊版排查工具因此誤報。
+  某套正常的商用軟體排除了 C:\ProgramData 底下的子資料夾，舊版 nezumitori 因此誤報。
   依實驗室觀察撰寫，未在正式環境大量驗證。
 references:
   - https://exptechtw.github.io/nezumitori/research/detection/

@@ -1,4 +1,4 @@
-# nezumitori-server-rs：server_rs 木馬檢查與清除工具 2.1.1
+# nezumitori-server-rs：server_rs 木馬檢查與清除工具 2.1.2
 
 這個工具檢查 Windows 電腦有沒有感染一隻特定的遠控木馬，也能清除它。這隻木馬透過釣魚附件散布，下文稱 server_rs。已知的附件主題有三批（見[入侵指標](#入侵指標ioc)）：
 
@@ -13,7 +13,8 @@
 | 1.1 | PowerShell 指令碼（沒有收錄在這個 repo） | 第一版 |
 | 2.0 | Rust，全螢幕文字畫面 | 改寫成單一 exe，清除多處理兩種情況（見下） |
 | 2.1 | Rust，Windows 11 風格的視窗 | 只換介面，檢查與清除和 2.0 版相同 |
-| 2.1.1（本版） | 同上 | 依實際感染電腦與公開警示修正誤報與漏判，新增監看模式（見下） |
+| 2.1.1 | 同上 | 依實際感染電腦與公開警示修正誤報與漏判，新增監看模式（見下） |
+| 2.1.2（本版） | 同上 | exe 圖示換成紫底白貓；視窗標題、關於視窗、報告與命令列的名稱統一為 nezumitori。檢查、清除與監看的程式碼和 2.1.1 相同 |
 
 2.1.1 版的修正（2026-12-30）。起因是一台實際感染的電腦，以及同一批木馬的公開警示：
 
@@ -120,7 +121,8 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 
 - 環境：Windows 10 22H2，螢幕 1280×800，所以視窗自動放到最大；
 - 電腦名稱、使用者是 VM 的；
-- 1、5、7、8 是本版拍的；2～4、6 是 2.1.0 版拍的，版面相同，只有部分說明文字略有不同（例如本版的木馬程式名稱會列出兩個例子）。
+- 1、5、7、8 是 2.1.1 版拍的；2～4、6 是 2.1.0 版拍的，版面相同，只有部分說明文字略有不同（例如 2.1.1 起木馬程式名稱會列出兩個例子）；
+- 2.1.2 起標題列顯示「nezumitori · server_rs 木馬檢查與清除工具」，圖示換成紫底白貓，其餘畫面和截圖相同。
 
 | 狀態 | 截圖 |
 |---|---|
@@ -458,7 +460,7 @@ r1～r9 測的是 2.0 版（全螢幕文字畫面）。2.1 版沒有改檢查與
 | r21 檢查 | 本版 | 乾淨系統 | 純文字 | 結束代碼 0，6 秒，掃描 2,007 個檔案，沒有任何發現 |
 | 視窗與監看 | 本版 | 乾淨系統 | 視窗，滑鼠點按 | 檢查 1 秒，綠色「未發現這個木馬」，有「開始監看」按鈕（截圖 5）。監看時模擬查詢 C2 網域並連線：先跳出 DNS 快取與 DNS 查詢記錄的警報，10 秒後連線的警報接在同一個警告視窗裡；DNS 快取裡沒有位址的那一列不再重複列出（截圖 8） |
 
-以上測的是改名前的 `server-rs-triage.exe`（2.1.1，SHA-256 `40680b4b3e382e67a38cf92e95c640487255af7d2c8a50cdaec45a881ea480bd`）。改名為 `nezumitori-server-rs.exe` 時只換了檔名與 exe 的版本資訊，檢查、清除與監看的程式碼相同。
+以上測的是改名前的 `server-rs-triage.exe`（2.1.1，SHA-256 `40680b4b3e382e67a38cf92e95c640487255af7d2c8a50cdaec45a881ea480bd`）。改名為 `nezumitori-server-rs.exe` 時只換了檔名與 exe 的版本資訊，2.1.2 再換了圖示與畫面上的名稱，檢查、清除與監看的程式碼都相同，所以沒有重新進實驗 VM 測試。
 
 ## 常見問題
 
@@ -506,7 +508,7 @@ cargo build --release --target x86_64-pc-windows-gnu
 - `build.rs` 做兩件事：
   - 用 `slint-build` 編譯 `ui/*.slint`，使用 Fluent 樣式，圖片內嵌進 exe；
   - 用 `embed-resource` 嵌入 [`res/app.rc`](res/app.rc)：圖示、[`res/app.manifest`](res/app.manifest) 與版本資訊。manifest 的內容：要求系統管理員、使用 UTF-8 字碼頁、支援長路徑。
-- 圖示 `res/app.ico` 由 [`res/make_icon.py`](res/make_icon.py) 產生，只用 Python 標準函式庫：`python3 -I res/make_icon.py res/app.ico`。
+- 圖示 `res/app.ico` 由 [`res/make_icon.mjs`](res/make_icon.mjs) 產生，來源是網站的標誌（`site/src/assets/logo.svg`，32 px 以上）與分頁圖示（`site/public/favicon.svg`，24 px 以下）。先在 `site/` 執行 `bun install`，再在 `server-rs/` 執行 `node res/make_icon.mjs`。
 
 主要套件：
 

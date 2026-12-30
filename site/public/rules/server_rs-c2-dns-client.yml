@@ -4,7 +4,7 @@ status: experimental
 description: |
   Microsoft-Windows-DNS-Client/Operational 的事件 3006、3008、3020 裡，QueryName 是 server_rs 已知的
   C2 網域或其子網域。這個記錄預設關閉，要先用
-  wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520 開啟（排查工具的監看模式會這樣做）。
+  wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520 開啟（nezumitori 的監看模式會這樣做）。
   依實驗室觀察撰寫，未在正式環境大量驗證。
 references:
   - https://exptechtw.github.io/nezumitori/research/detection/
@@ -32,5 +32,5 @@ detection:
         - '.pakihjaknmcbag.cn'
   condition: selection_id and selection_name
 falsepositives:
-  - 資安人員或排查工具的測試（例如在 hosts 加上這個網域再查詢）
+  - 資安人員或 nezumitori 的測試（例如在 hosts 加上這個網域再查詢）
 level: high

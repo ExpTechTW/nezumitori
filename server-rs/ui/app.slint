@@ -397,7 +397,7 @@ component Empty {
 }
 
 export component MainWindow inherits Window {
-    title: "server_rs 排查工具";
+    title: "nezumitori · server_rs 木馬檢查與清除工具";
     preferred-width: 1200px;
     preferred-height: 720px;
     min-width: 980px;
@@ -845,7 +845,7 @@ export component MainWindow inherits Window {
                                 padding-right: 26px;
                                 spacing: 8px;
                                 Text {
-                                    text: "排查「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚附件植入的遠控木馬（server_rs）";
+                                    text: "檢查「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚附件植入的 server_rs 遠控木馬";
                                     font-size: 15px;
                                     font-weight: 600;
                                     wrap: word-wrap;
@@ -1142,7 +1142,7 @@ export component MainWindow inherits Window {
                         text: root.modal == ModalKind.confirm-clean ? "確認清除"
                             : root.modal == ModalKind.confirm-reboot ? "重新開機"
                             : root.modal == ModalKind.rebooting ? "即將重新開機"
-                            : root.modal == ModalKind.about ? "關於 server_rs 排查工具"
+                            : root.modal == ModalKind.about ? "關於 nezumitori"
                             : root.modal-title;
                         font-size: 20px;
                         font-weight: 600;

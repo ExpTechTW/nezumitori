@@ -1,4 +1,4 @@
-//! server_rs 遠控木馬排查與清除工具（Rust 原生版，單一執行檔）。
+//! server_rs 遠控木馬檢查與清除工具（Rust 原生版，單一執行檔）。
 //! 規格與 PowerShell 版 triage.ps1 1.1 相同；預設開啟視窗（Slint），也可用純文字／批次模式。
 //!
 //! 執行檔是 Windows 視窗程式（雙擊不會先跳出主控台）。帶命令列參數或輸出被導向時改用純文字模式，
@@ -63,7 +63,7 @@ fn main() {
             }
             "version" | "v" => {
                 sys::attach_console();
-                println!("server_rs 排查工具 {}", ioc::TOOL_VERSION);
+                println!("nezumitori-server-rs {}", ioc::TOOL_VERSION);
                 std::process::exit(0);
             }
             _ => fail(&format!("不認得的參數 {a}（--help 看說明）")),

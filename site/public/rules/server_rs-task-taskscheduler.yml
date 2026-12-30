@@ -31,5 +31,5 @@ detection:
   condition: selection
 falsepositives:
   - 目前沒有已知的正常軟體使用這個工作名稱
-  - 排查工具清除木馬時刪除工作，會產生 141
+  - nezumitori 清除木馬時刪除工作，會產生 141
 level: high

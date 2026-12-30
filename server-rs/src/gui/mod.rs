@@ -401,7 +401,7 @@ impl State {
             self.pending_message = Some(("示範模式".into(), "示範模式不會重新開機。".into()));
             return false;
         }
-        match sys::reboot("server_rs 排查工具：清除完成，重新開機以清掉記憶體中的木馬", 10) {
+        match sys::reboot("nezumitori：清除完成，重新開機以清掉記憶體中的木馬", 10) {
             Ok(()) => {
                 self.push_log(LOG_INFO, "已要求 10 秒後重新開機");
                 true
@@ -626,8 +626,9 @@ impl State {
 
     fn about(&self) -> Vec<Block> {
         vec![
-            block(3, "", format!("server_rs 排查工具 {TOOL_VERSION}")),
-            block(6, "", "排查「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚附件植入的遠控木馬（server_rs），並清除已知痕跡。檢查只會讀取；清除會先列出要做的動作，經你確認才執行；監看會持續檢查有沒有連到 C2。"),
+            block(3, "", format!("nezumitori-server-rs {TOOL_VERSION}")),
+            block(6, "", "檢查並清除「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚附件植入的 server_rs 遠控木馬。檢查只會讀取資料；清除前會先列出要做的動作，經你確認才執行；監看會持續檢查電腦有沒有連到 C2。"),
+            block(6, "", "nezumitori 取自日文的「鼠捕り」（捕鼠器）。遠控木馬的英文縮寫 RAT 剛好是老鼠，這個工具專門把它抓出來。"),
             block(0, "", "報告"),
             block(5, "", format!(r"{}\server_rs-triage\<電腦>-<時間>\", self.ctx.system_drive)),
             block(6, "", "report-*.txt 給人看；findings-*.csv／.json 給資訊人員彙整。"),
@@ -933,7 +934,7 @@ pub fn run(ctx: Ctx, base_out: Option<PathBuf>, no_file_scan: bool, demo: Option
     let ui = match MainWindow::new() {
         Ok(u) => u,
         Err(e) => {
-            sys::message_box("server_rs 排查工具", &format!("無法開啟視窗：{e}\n\n請改用命令列：nezumitori-server-rs.exe --plain"));
+            sys::message_box("nezumitori", &format!("無法開啟視窗：{e}\n\n請改用命令列：nezumitori-server-rs.exe --plain"));
             return 3;
         }
     };
@@ -1043,7 +1044,7 @@ pub fn run(ctx: Ctx, base_out: Option<PathBuf>, no_file_scan: bool, demo: Option
     });
 
     if let Err(e) = ui.run() {
-        sys::message_box("server_rs 排查工具", &format!("視窗執行錯誤：{e}"));
+        sys::message_box("nezumitori", &format!("視窗執行錯誤：{e}"));
     }
     drop(timer);
     state.borrow_mut().shutdown();

@@ -26,5 +26,5 @@ detection:
         - '.pakihjaknmcbag.cn'
   condition: selection
 falsepositives:
-  - 資安人員或排查工具的測試（例如在 hosts 加上這個網域再查詢）
+  - 資安人員或 nezumitori 的測試（例如在 hosts 加上這個網域再查詢）
 level: high

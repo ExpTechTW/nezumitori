@@ -98,7 +98,7 @@ detection:
   condition: selection_id and (selection_name or selection_content)
 falsepositives:
   - 目前沒有已知的正常軟體使用這個工作名稱或這個資料夾
-  - 排查工具清除木馬時刪除工作，會產生 4699
+  - nezumitori 清除木馬時刪除工作，會產生 4699
 level: high
 ```
 
@@ -142,7 +142,7 @@ detection:
   condition: selection
 falsepositives:
   - 目前沒有已知的正常軟體使用這個工作名稱
-  - 排查工具清除木馬時刪除工作，會產生 141
+  - nezumitori 清除木馬時刪除工作，會產生 141
 level: high
 ```
 
@@ -400,7 +400,7 @@ description: |
   server_rs 透過 WMI MSFT_MpPreference 把 C:\ProgramData 加進 Defender 的排除路徑，Defender 記下事件 5007，
   New Value 為 HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\ProgramData = 0x0。
   只比對整個 C:\ProgramData（後面可接一個反斜線），不比對子資料夾：一台實際感染的電腦上，
-  某套正常的商用軟體排除了 C:\ProgramData 底下的子資料夾，舊版排查工具因此誤報。
+  某套正常的商用軟體排除了 C:\ProgramData 底下的子資料夾，舊版 nezumitori 因此誤報。
   依實驗室觀察撰寫，未在正式環境大量驗證。
 references:
   - https://exptechtw.github.io/nezumitori/research/detection/
@@ -534,7 +534,7 @@ detection:
         - '.pakihjaknmcbag.cn'
   condition: selection
 falsepositives:
-  - 資安人員或排查工具的測試（例如在 hosts 加上這個網域再查詢）
+  - 資安人員或 nezumitori 的測試（例如在 hosts 加上這個網域再查詢）
 level: high
 ```
 
@@ -551,7 +551,7 @@ status: experimental
 description: |
   Microsoft-Windows-DNS-Client/Operational 的事件 3006、3008、3020 裡，QueryName 是 server_rs 已知的
   C2 網域或其子網域。這個記錄預設關閉，要先用
-  wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520 開啟（排查工具的監看模式會這樣做）。
+  wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true /ms:20971520 開啟（nezumitori 的監看模式會這樣做）。
   依實驗室觀察撰寫，未在正式環境大量驗證。
 references:
   - https://exptechtw.github.io/nezumitori/research/detection/
@@ -579,7 +579,7 @@ detection:
         - '.pakihjaknmcbag.cn'
   condition: selection_id and selection_name
 falsepositives:
-  - 資安人員或排查工具的測試（例如在 hosts 加上這個網域再查詢）
+  - 資安人員或 nezumitori 的測試（例如在 hosts 加上這個網域再查詢）
 level: high
 ```
 
