@@ -100,7 +100,7 @@ fn collect(f: impl FnOnce(&Sink) -> Outcome) -> (Vec<Msg>, Outcome) {
 /// theme：0 淺色與深色各一張、1 只要淺色、2 只要深色。scale：縮放比例（1.0 = 100%）。
 pub fn run(ctx: Ctx, demo: Vec<Finding>, dir: &Path, theme: i32, scale: f32) -> Result<(), String> {
     // SAFETY: 單執行緒開發工具，在建立任何執行緒前設定
-    unsafe { std::env::set_var("TRIAGE_DEMO_FAST", "1") };
+    unsafe { std::env::set_var("NEZUMITORI_DEMO_FAST", "1") };
     std::fs::create_dir_all(dir).map_err(|e| format!("{}：{e}", dir.display()))?;
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(SnapPlatform { window: window.clone() })).map_err(|e| format!("{e:?}"))?;
@@ -116,7 +116,7 @@ pub fn run(ctx: Ctx, demo: Vec<Finding>, dir: &Path, theme: i32, scale: f32) -> 
         _ => vec![(1, "-light"), (2, "-dark")],
     };
     let sh = Shooter { window, dir: dir.to_path_buf(), w, h, themes };
-    let out = std::env::temp_dir().join("server_rs-triage-snapshot");
+    let out = std::env::temp_dir().join("nezumitori-snapshot");
 
     let st = RefCell::new(State::new(ctx.clone(), Some(out.clone()), false, Some(demo)));
     st.borrow().attach(&ui);

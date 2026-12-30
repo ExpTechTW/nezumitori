@@ -142,7 +142,7 @@ pub fn run(opts: Options, demo: Option<Vec<Finding>>) -> i32 {
     let out_dir = opts.out.clone().unwrap_or_else(|| ctx.default_out_dir());
     let interactive = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     let mut remediate = opts.remediate;
-    say(Some(Color::White), &format!("nezumitori-server-rs {TOOL_VERSION}"));
+    say(Some(Color::White), &format!("nezumitori {TOOL_VERSION}"));
     say(
         None,
         &format!(
@@ -226,7 +226,8 @@ pub fn pause() {
 /// 給 --help 用。
 pub fn usage() -> String {
     format!(
-        "nezumitori-server-rs {TOOL_VERSION}（server_rs 遠控木馬檢查與清除工具）\n\
+        "nezumitori {TOOL_VERSION}\n\
+         檢查、清除與監看 server_rs 遠控木馬。\n\
          \n\
          用法：nezumitori-server-rs.exe [選項]\n\
          \n\
@@ -241,8 +242,8 @@ pub fn usage() -> String {
          \x20 --monitor        只監看（不檢查）：每 5 秒看有沒有查詢或連到 C2，按 Ctrl+C 結束\n\
          \x20 --minutes <分鐘>  搭配 --monitor，監看幾分鐘後自動結束\n\
          \x20 --no-pause       結束時不等待按鍵（批次或遠端執行）\n\
-         \x20 --no-file-scan   不掃描 C:\\Users、C:\\ProgramData 等資料夾（較快，可能漏掉別處的樣本）\n\
-         \x20 --out <資料夾>    報告輸出資料夾（預設 C:\\server_rs-triage\\<電腦>-<時間>）\n\
+         \x20 --no-file-scan   不掃描 C:\\Users、C:\\ProgramData 等資料夾（較快，可能漏掉別處的木馬檔案）\n\
+         \x20 --out <資料夾>    報告輸出資料夾（預設 C:\\nezumitori\\<電腦>-<時間>）\n\
          \x20 --light、--dark  視窗固定用淺色或深色（預設跟隨 Windows 設定）\n\
          \x20 --help           顯示說明\n\
          \x20 --version        顯示版本\n\

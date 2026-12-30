@@ -1,11 +1,11 @@
 // 主視窗。狀態全部由 Rust（src/gui/mod.rs）計算後填入，這裡只負責版面。
-import { ScrollView, ListView, AboutSlint } from "std-widgets.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
 import { Theme, Tone, Icons } from "theme.slint";
 import { Icon, RoundIcon, Card, Btn, LinkBtn, Chip, StatCard, StepRow, StepItem, ProgressBar, BusyBar, TabItem } from "widgets.slint";
 
 export { Theme, Tone, StepRow }
 
-// sev：0 高、1 中、2 資訊；known：雜湊符合的已知樣本角色（沒有則空字串）
+// sev：0 高、1 中、2 資訊；known：雜湊符合的已知木馬相關檔案角色（沒有則空字串）
 export struct FindingRow {
     sev: int,
     sev-text: string,
@@ -247,7 +247,7 @@ component FindingsView {
                             }
                         }
                         Text {
-                            text: "雜湊符合已知樣本：" + cur.known;
+                            text: "雜湊符合已知的木馬相關檔案：" + cur.known;
                             font-size: 13px;
                             color: Theme.danger;
                             vertical-alignment: center;
@@ -397,7 +397,7 @@ component Empty {
 }
 
 export component MainWindow inherits Window {
-    title: "nezumitori · server_rs 木馬檢查與清除工具";
+    title: "nezumitori";
     preferred-width: 1200px;
     preferred-height: 720px;
     min-width: 980px;
@@ -1192,13 +1192,6 @@ export component MainWindow inherits Window {
                     spacing: 8px;
                     for b in root.about: BlockItem {
                         b: b;
-                    }
-                    HorizontalLayout {
-                        alignment: center;
-                        AboutSlint {
-                            width: 280px;
-                            height: 96px;
-                        }
                     }
                 }
 

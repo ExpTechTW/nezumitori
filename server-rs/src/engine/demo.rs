@@ -17,7 +17,7 @@ pub fn load(path: &Path) -> Result<Vec<Finding>, String> {
 }
 
 pub fn detect(fixture: &[Finding], sink: &Sink, no_file_scan: bool) -> DetectResult {
-    let fast = std::env::var_os("TRIAGE_DEMO_FAST").is_some();
+    let fast = std::env::var_os("NEZUMITORI_DEMO_FAST").is_some();
     let pause = |ms: u64| {
         if !fast {
             sleep(Duration::from_millis(ms))

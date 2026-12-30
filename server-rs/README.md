@@ -1,4 +1,4 @@
-# nezumitori-server-rs：server_rs 木馬檢查與清除工具 2.1.2
+# nezumitori-server-rs：server_rs 木馬檢查與清除工具 2.1.3
 
 這個工具檢查 Windows 電腦有沒有感染一隻特定的遠控木馬，也能清除它。這隻木馬透過釣魚附件散布，下文稱 server_rs。已知的附件主題有三批（見[入侵指標](#入侵指標ioc)）：
 
@@ -14,7 +14,8 @@
 | 2.0 | Rust，全螢幕文字畫面 | 改寫成單一 exe，清除多處理兩種情況（見下） |
 | 2.1 | Rust，Windows 11 風格的視窗 | 只換介面，檢查與清除和 2.0 版相同 |
 | 2.1.1 | 同上 | 依實際感染電腦與公開警示修正誤報與漏判，新增監看模式（見下） |
-| 2.1.2（本版） | 同上 | exe 圖示換成紫底白貓；視窗標題、關於視窗、報告與命令列的名稱統一為 nezumitori。檢查、清除與監看的程式碼和 2.1.1 相同 |
+| 2.1.2 | 同上 | exe 圖示換成紫底白貓，畫面上的名稱改用 nezumitori |
+| 2.1.3（本版） | 同上 | 名稱統一為 nezumitori（視窗標題、關於視窗、命令列、工作管理員），報告資料夾改為 `C:\nezumitori\`，畫面上的「木馬資料夾」改稱「木馬資料夾」，關於視窗拿掉 Slint 標誌。檢查、清除與監看的程式碼和 2.1.1 相同 |
 
 2.1.1 版的修正（2026-12-30）。起因是一台實際感染的電腦，以及同一批木馬的公開警示：
 
@@ -84,7 +85,7 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 1. 點兩下 `nezumitori-server-rs.exe`，在 UAC 視窗按「是」。螢幕較小時（例如 1280×800），視窗會自動放到最大。
 2. 按右上角的「開始檢查」。
 
-一般電腦大約 1 到 3 分鐘（實驗室 VM 只要 2～6 秒）。完成後，上方的橫幅會顯示判定與下一步。報告存在 `C:\server_rs-triage\<電腦名稱>-<時間>\`，按「報告資料夾」可以直接開啟。
+一般電腦大約 1 到 3 分鐘（實驗室 VM 只要 2～6 秒）。完成後，上方的橫幅會顯示判定與下一步。報告存在 `C:\nezumitori\<電腦名稱>-<時間>\`（2.1.2 以前是 `C:\server_rs-triage\`），按「報告資料夾」可以直接開啟。
 
 ### 第 2 步：判定是紅色「確認感染」時清除
 
@@ -122,7 +123,7 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 - 環境：Windows 10 22H2，螢幕 1280×800，所以視窗自動放到最大；
 - 電腦名稱、使用者是 VM 的；
 - 1、5、7、8 是 2.1.1 版拍的；2～4、6 是 2.1.0 版拍的，版面相同，只有部分說明文字略有不同（例如 2.1.1 起木馬程式名稱會列出兩個例子）；
-- 2.1.2 起標題列顯示「nezumitori · server_rs 木馬檢查與清除工具」，圖示換成紫底白貓，其餘畫面和截圖相同。
+- 2.1.3 起標題列只顯示「nezumitori」，圖示是紫底白貓，報告資料夾是 `C:\nezumitori\`，左欄第一項叫「木馬安裝資料夾」，其餘畫面和截圖相同。
 
 | 狀態 | 截圖 |
 |---|---|
@@ -181,9 +182,9 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 | 每 5 秒 | DNS 快取裡有沒有 C2 網域 | 警報 |
 | 每 5 秒 | Windows 的 DNS 查詢記錄（DNS Client Operational）裡有沒有查詢 C2 網域 | 警報 |
 | 每 5 秒 | 有沒有連到 C2 網域 IP 的 TCP 連線（IP 取自 DNS 快取） | 警報 |
-| 每 5 秒 | 有沒有連到遠端 8443 埠的 TCP 連線 | svchost.exe 或樣本資料夾裡的程式發出的：警報。其他程式：「注意」，因為正常軟體也可能用 8443 |
-| 每 30 秒 | 樣本資料夾裡有沒有又出現 exe、dll、bin、hlp | 警報 |
-| 每 30 秒 | 有沒有又出現名稱相符或指向樣本資料夾的排程工作 | 警報 |
+| 每 5 秒 | 有沒有連到遠端 8443 埠的 TCP 連線 | svchost.exe 或木馬資料夾裡的程式發出的：警報。其他程式：「注意」，因為正常軟體也可能用 8443 |
+| 每 30 秒 | 木馬資料夾裡有沒有又出現 exe、dll、bin、hlp | 警報 |
+| 每 30 秒 | 有沒有又出現名稱相符或指向木馬資料夾的排程工作 | 警報 |
 
 同一件事只回報一次。發現警報時：
 
@@ -200,7 +201,7 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 限制：
 
 - 只看得到開始監看之後的活動，看不到過去。
-- 只認得已知的 C2 網域（`laoshu168.shop`、`pakihjaknmcbag.cn`）。新變種換了網域就認不出來，只剩 8443 埠與樣本資料夾、排程工作這幾項。
+- 只認得已知的 C2 網域（`laoshu168.shop`、`pakihjaknmcbag.cn`）。新變種換了網域就認不出來，只剩 8443 埠與木馬資料夾、排程工作這幾項。
 - 視窗要開著；電腦睡眠或關機時不會監看。
 - 這是補充，不能取代公司防火牆或 DNS 的封鎖與告警。請資訊人員在防火牆或 DNS 封鎖這兩個網域，並對查詢設定告警。
 
@@ -218,7 +219,7 @@ Get-FileHash .\nezumitori-server-rs.exe -Algorithm SHA256
 | `--reboot` | 搭配 `--remediate`，清除後 10 秒自動重新開機 |
 | `--no-pause` | 結束時不等待按鍵。批次或遠端執行時使用 |
 | `--no-file-scan` | 不掃描 `C:\ProgramData`、`C:\Users`、`C:\Windows\Temp`，較快，但會漏掉放在別處的樣本 |
-| `--out <資料夾>` | 報告輸出位置。預設 `C:\server_rs-triage\<電腦名稱>-<時間>` |
+| `--out <資料夾>` | 報告輸出位置。預設 `C:\nezumitori\<電腦名稱>-<時間>` |
 | `--monitor` | 只監看，不檢查（見[監看模式](#監看模式)）。按 Ctrl+C 結束 |
 | `--minutes <分鐘>` | 搭配 `--monitor`，監看幾分鐘後自動結束。發現木馬活動時結束代碼 2，否則 0 |
 | `--light`、`--dark` | 視窗強制使用淺色或深色。預設跟隨 Windows 設定 |
@@ -255,7 +256,7 @@ $p.ExitCode
 用 PsExec、Intune、GPO 啟動指令碼等方式，以 SYSTEM 或系統管理員身分只做檢查：
 
 ```bat
-C:\triage\nezumitori-server-rs.exe --plain --no-pause --out C:\server_rs-triage\scan
+C:\tools\nezumitori-server-rs.exe --plain --no-pause --out C:\nezumitori\scan
 ```
 
 用結束代碼彙整結果（見下一節）。報告寫在各電腦本機，需要時再收回 `findings-before.csv` 或 `findings-before.json`。
@@ -292,7 +293,7 @@ C:\triage\nezumitori-server-rs.exe --remediate --yes --reboot --no-pause
 
 ### 輸出檔案
 
-報告資料夾預設是 `C:\server_rs-triage\<電腦名稱>-<時間>\`。文字檔都是 UTF-8（含 BOM），記事本與 Excel 都能直接開。
+報告資料夾預設是 `C:\nezumitori\<電腦名稱>-<時間>\`，沒有系統管理員權限時是 `%TEMP%\nezumitori-<電腦名稱>-<時間>`（2.1.2 以前是 `C:\server_rs-triage\`）。文字檔都是 UTF-8（含 BOM），記事本與 Excel 都能直接開。
 
 | 檔案 | 內容 |
 |---|---|
@@ -309,10 +310,10 @@ C:\triage\nezumitori-server-rs.exe --remediate --yes --reboot --no-pause
 
 | 順序 | 動作 | 細節 |
 |---|---|---|
-| 1 | 結束木馬程序 | 從樣本資料夾執行的程式（D1）、不在系統資料夾的 svchost（D2），以及被注入的服務開出的 svchost 外殼（D3）。結束前會重新確認那個 PID 還是同一個程式，避免誤殺。結束後等 5 秒，檢查被注入的服務有沒有再開出新程序，結果寫進記錄 |
-| 2 | 刪除排程工作 | 名稱相符（C1）或動作指向樣本資料夾（C2）的工作 |
+| 1 | 結束木馬程序 | 從木馬資料夾執行的程式（D1）、不在系統資料夾的 svchost（D2），以及被注入的服務開出的 svchost 外殼（D3）。結束前會重新確認那個 PID 還是同一個程式，避免誤殺。結束後等 5 秒，檢查被注入的服務有沒有再開出新程序，結果寫進記錄 |
+| 2 | 刪除排程工作 | 名稱相符（C1）或動作指向木馬資料夾（C2）的工作 |
 | 3 | 隔離檔案 | 本機磁碟上的樣本檔案、鍵盤側錄檔、已知雜湊的 ZIP／IMG。先搬到報告資料夾，壓縮成 `quarantine.zip`，再刪除原檔與暫存資料夾。檔名加上 `.quarantined`，避免誤點。**從光碟複製出來的木馬檔是唯讀，工具會先清掉唯讀屬性再刪**（2.0 版新增） |
-| 3b | 登記重新開機時刪除側錄檔 | 只在木馬注入了系統服務時執行（2.0 版新增）。重新開機前，木馬仍會把按鍵寫回樣本資料夾的 `<exe 主檔名>.hlp`。工具會登記讓 Windows 在下次開機、服務啟動前刪掉這個檔案 |
+| 3b | 登記重新開機時刪除側錄檔 | 只在木馬注入了系統服務時執行（2.0 版新增）。重新開機前，木馬仍會把按鍵寫回木馬資料夾的 `<exe 主檔名>.hlp`。工具會登記讓 Windows 在下次開機、服務啟動前刪掉這個檔案 |
 | 4 | 還原 Defender | 移除排除路徑 `C:\ProgramData`。把被改成「允許」的威脅預設動作恢復為 0（未設定，乾淨的 Windows 就是 0），做不到時改設為「隔離」。每一項都會讀回確認。最後解除介面鎖定 |
 | 5 | 複查 | 等 10 秒後重新檢查一次，產生 `report-after.txt` |
 
@@ -358,10 +359,10 @@ C:\triage\nezumitori-server-rs.exe --remediate --yes --reboot --no-pause
 | B3 | 高／中 | Rainmeter 安裝目錄以外的 `Rainmeter.dll`。旁邊有 `.bin` 且在本機磁碟上時為高 |
 | B4 | 高 | 鍵盤側錄檔：`.hlp` 副檔名，內容是 UTF-16LE 文字逐位元組 XOR 0x62 |
 | B5 | 中 | 檔名含「稽查名單」「違規違紀」「請在電腦端查閱」或「稅務審查通告」的壓縮檔或光碟映像（.zip、.img、.iso、.rar、.7z）。本機磁碟上的會列入清除（隔離），所以關鍵字刻意用得很特定 |
-| C1、C2 | 高 | 名稱是 `Google  Chrome App Help Viewer`（Google 和 Chrome 之間有兩個空格）的排程工作，不論在哪個資料夾；或任何動作指向樣本資料夾的工作 |
+| C1、C2 | 高 | 名稱是 `Google  Chrome App Help Viewer`（Google 和 Chrome 之間有兩個空格）的排程工作，不論在哪個資料夾；或任何動作指向木馬資料夾的工作 |
 | C3 | 中 | `\Microsoft\Windows\` 底下有工作指向使用者可寫入的位置 |
 | C4、C5 | 高 | 登錄的 TaskCache 或 `System32\Tasks` 工作檔裡有木馬工作，但工作清單看不到（被隱藏）。看 `\Microsoft\Windows\` 本身與底下每個資料夾 |
-| D1 | 高 | 有程式從樣本資料夾執行 |
+| D1 | 高 | 有程式從木馬資料夾執行 |
 | D2 | 高 | 不在 `System32`／`SysWOW64` 的 svchost.exe |
 | D3 | 高 | 父程序不是 services.exe 的 svchost.exe，也就是木馬注入工作排程器後開出的外殼。實驗室裡命令列是 `svchost.exe -k netsvcs`（沒有 `-s`），以 SYSTEM 身分在使用者工作階段執行 |
 | D4 | 中 | 在使用者工作階段執行、沒有承載任何服務的 svchost.exe |
@@ -371,11 +372,11 @@ C:\triage\nezumitori-server-rs.exe --remediate --yes --reboot --no-pause
 | E3 | 高／中 | Defender 威脅預設動作是 6（允許）或 9（不處理）。4 項以上為高 |
 | E4 | 中 | Defender 介面被鎖住（UILockdown） |
 | E5 | 中 | Defender 的 Disable* 防護開關被打開 |
-| E6 | 資訊 | Defender 曾偵測到相關檔案（路徑含樣本資料夾、Rainmeter，或釣魚附件的關鍵字） |
+| E6 | 資訊 | Defender 曾偵測到相關檔案（路徑含木馬資料夾、Rainmeter，或釣魚附件的關鍵字） |
 | F1 | 高 | Security 記錄事件 4698／4699／4702：建立、刪除或修改木馬工作 |
 | F2 | 高 | TaskScheduler 記錄事件 106／129／141／200 |
 | F3 | 高 | Defender 記錄事件 5007：設定被改成木馬的樣子（排除整個 `C:\ProgramData`、威脅預設動作改成 6 或 9、UILockdown = 1），同一分鐘的變更合併為一項。排除 `C:\ProgramData\` 底下的子資料夾（例如 ERP）不算 |
-| F4–F7 | 高 | Sysmon 記錄：查詢 C2 網域、可疑程序啟動、對 svchost 的遠端執行緒注入、在樣本資料夾建立檔案。只有安裝 Sysmon 的電腦才查得到 |
+| F4–F7 | 高 | Sysmon 記錄：查詢 C2 網域、可疑程序啟動、對 svchost 的遠端執行緒注入、在木馬資料夾建立檔案。只有安裝 Sysmon 的電腦才查得到 |
 | F8 | 高 | Security 記錄事件 4688：可疑程序啟動。需要開啟「稽核程序建立」 |
 | G1 | 高 | DNS 快取裡有 C2 網域（本身或子網域） |
 | G2 | 高 | DNS Client 記錄裡有 C2 網域（這個記錄預設關閉；監看模式會把它打開） |
@@ -460,7 +461,7 @@ r1～r9 測的是 2.0 版（全螢幕文字畫面）。2.1 版沒有改檢查與
 | r21 檢查 | 本版 | 乾淨系統 | 純文字 | 結束代碼 0，6 秒，掃描 2,007 個檔案，沒有任何發現 |
 | 視窗與監看 | 本版 | 乾淨系統 | 視窗，滑鼠點按 | 檢查 1 秒，綠色「未發現這個木馬」，有「開始監看」按鈕（截圖 5）。監看時模擬查詢 C2 網域並連線：先跳出 DNS 快取與 DNS 查詢記錄的警報，10 秒後連線的警報接在同一個警告視窗裡；DNS 快取裡沒有位址的那一列不再重複列出（截圖 8） |
 
-以上測的是改名前的 `server-rs-triage.exe`（2.1.1，SHA-256 `40680b4b3e382e67a38cf92e95c640487255af7d2c8a50cdaec45a881ea480bd`）。改名為 `nezumitori-server-rs.exe` 時只換了檔名與 exe 的版本資訊，2.1.2 再換了圖示與畫面上的名稱，檢查、清除與監看的程式碼都相同，所以沒有重新進實驗 VM 測試。
+以上測的是改名前的 `server-rs-triage.exe`（2.1.1，SHA-256 `40680b4b3e382e67a38cf92e95c640487255af7d2c8a50cdaec45a881ea480bd`）。改名為 `nezumitori-server-rs.exe` 時只換了檔名與 exe 的版本資訊，2.1.2、2.1.3 換了圖示、畫面上的名稱與報告資料夾的位置，檢查、清除與監看的程式碼都相同，所以沒有重新進實驗 VM 測試。
 
 ## 常見問題
 
@@ -518,14 +519,14 @@ cargo build --release --target x86_64-pc-windows-gnu
 - crossterm：純文字模式的顏色；
 - 其他：zip、sha2、regex、chrono、flate2。
 
-**授權**：本工具的程式碼以 [AGPL-3.0-only](../LICENSE) 授權。Slint 以 GPLv3、免權利金授權或商業授權三選一提供，本工具採用免權利金授權（Slint Royalty-free License 2.0；GPLv3 也與 AGPL-3.0 相容）。這個授權要求在程式裡標示使用 Slint，所以「關於」視窗有 Slint 的標誌，請不要拿掉。
+**授權**：本工具的程式碼以 [AGPL-3.0-only](../LICENSE) 授權。Slint 以 GPLv3、免權利金授權或商業授權三選一提供，本工具採用 GPLv3（AGPL-3.0 第 13 條允許與 GPLv3 授權的程式結合成單一作品並散布），所以「關於」視窗不需要顯示 Slint 的標誌。2.1.2 以前採用免權利金授權，關於視窗裡有 Slint 標誌。
 
 原始碼：
 
 | 檔案 | 內容 |
 |---|---|
 | `src/main.rs` | 參數解析，決定開視窗或純文字模式 |
-| `src/ioc.rs` | 樣本資料夾、工作名稱、C2 網域清單、釣魚附件關鍵字、已知檔案雜湊等特徵 |
+| `src/ioc.rs` | 木馬資料夾、工作名稱、C2 網域清單、釣魚附件關鍵字、已知檔案雜湊等特徵 |
 | `src/engine/detect.rs` | A～H 類檢查（與 PowerShell 版的同名區段相同） |
 | `src/engine/remediate.rs` | 清除 |
 | `src/engine/mod.rs` | 檢查、清除、複查的流程與背景執行緒 |
@@ -547,6 +548,6 @@ cargo build --release --target x86_64-pc-windows-gnu
   - 加 `--light` 或 `--dark` 只輸出一種，加 `--scale 2` 輸出兩倍解析度。
   - 在 macOS 上執行時字型是 PingFang TC 與 Menlo，和 Windows 不同。
   - 例：`cargo run --release -p nezumitori-server-rs -- --snapshot /tmp/shots --demo findings-before.json`
-- 環境變數 `TRIAGE_DEMO_FAST=1`：略過示範模式的等待（`--snapshot` 會自動設定）。
+- 環境變數 `NEZUMITORI_DEMO_FAST=1`：略過示範模式的等待（`--snapshot` 會自動設定）。
 
 修改檢查或清除邏輯後，要在實驗室 VM 重跑感染、清除、重新開機、乾淨四種狀態；只改介面時，至少重跑一次感染狀態的視窗流程與乾淨狀態。實驗室是與網路隔離的 Proxmox VM，建置與測試文件沒有收錄在這個 repo。

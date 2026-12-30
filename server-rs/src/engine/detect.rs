@@ -95,7 +95,7 @@ impl<'a> Detector<'a> {
         self.res
     }
 
-    // ------------------------------------------------ A. 樣本資料夾
+    // ------------------------------------------------ A. 木馬資料夾
     fn step_a(&mut self) {
         self.begin(0);
         if Path::new(INSTALL_DIR).exists() {
@@ -117,7 +117,7 @@ impl<'a> Detector<'a> {
                         let sha = sha256_file(&full).unwrap_or_default();
                         let mut role = String::new();
                         if let Some(k) = known_by_sha(&sha) {
-                            role = format!("，雜湊符合已知樣本：{}", k.role);
+                            role = format!("，雜湊符合已知的木馬相關檔案：{}", k.role);
                         }
                         if ext == ".hlp" && is_keylog_file(&full) {
                             role = "，格式符合鍵盤側錄檔（UTF-16LE XOR 0x62）".into();
@@ -126,7 +126,7 @@ impl<'a> Detector<'a> {
                             "A1",
                             Severity::High,
                             Scope::Current,
-                            "樣本資料夾內有可執行檔或木馬資料",
+                            "木馬資料夾內有可執行檔或木馬資料",
                             format!("{full}（{} bytes，SHA-256 {sha}{role}）", meta.len()),
                         );
                         self.res.targets.add_file(&full);
@@ -210,15 +210,15 @@ impl<'a> Detector<'a> {
                         // 只是收到附件（ZIP／IMG），不代表已執行
                         let sev = if k.size == 797929 || k.size == 3276800 { Severity::Medium } else { Severity::High };
                         if sys::is_fixed_drive(path) {
-                            self.add("B1", sev, Scope::Current, format!("找到已知樣本檔案：{}", k.role), format!("{path}（SHA-256 {sha}）"));
+                            self.add("B1", sev, Scope::Current, format!("找到已知的木馬相關檔案：{}", k.role), format!("{path}（SHA-256 {sha}）"));
                             self.res.targets.add_file(path);
                         } else {
-                            // 光碟／隨身碟上的樣本代表「收到過、可能再被點開」，不代表電腦已被安裝木馬
+                            // 光碟／隨身碟上的木馬檔案代表「收到過、可能再被點開」，不代表電腦已被安裝木馬
                             self.add(
                                 "B1",
                                 Severity::Medium,
                                 Scope::Current,
-                                format!("光碟或隨身碟上有已知樣本檔案：{}", k.role),
+                                format!("光碟或隨身碟上有已知的木馬相關檔案：{}", k.role),
                                 format!("{path}（SHA-256 {sha}）。不要再點開；請退出這片光碟（或卸載 IMG），再刪除原始的 ZIP／IMG"),
                             );
                         }
@@ -283,7 +283,7 @@ impl<'a> Detector<'a> {
                         self.add("C1", Severity::High, Scope::Current, "找到木馬的排程工作（名稱相符）", format!("{full} → {}（狀態 {}）", t.exec, t.state));
                         self.res.targets.tasks.insert(full, TaskTarget { folder: t.folder.clone(), name: t.name.clone() });
                     } else if contains_ci(&t.exec, INSTALL_DIR) {
-                        self.add("C2", Severity::High, Scope::Current, "排程工作指向樣本資料夾", format!("{full} → {}", t.exec));
+                        self.add("C2", Severity::High, Scope::Current, "排程工作指向木馬資料夾", format!("{full} → {}", t.exec));
                         self.res.targets.tasks.insert(full, TaskTarget { folder: t.folder.clone(), name: t.name.clone() });
                     } else if starts_ci(&t.folder, r"\Microsoft\Windows\") && re_user.is_match(&t.exec) && !re_def.is_match(&t.exec) {
                         self.add(
@@ -374,7 +374,7 @@ impl<'a> Detector<'a> {
                 None => format!("PID {}（已結束）", p.ppid),
             };
             if !p.path.is_empty() && Self::under_install(&p.path) {
-                self.add("D1", Severity::High, Scope::Current, "有程式從樣本資料夾執行", format!("PID {} {}，父程序 {parent_desc}", p.pid, p.path));
+                self.add("D1", Severity::High, Scope::Current, "有程式從木馬資料夾執行", format!("PID {} {}，父程序 {parent_desc}", p.pid, p.path));
                 self.res.targets.pids.insert(p.pid, ProcTarget { name: p.name.clone(), desc: format!("{} {}", p.name, p.path) });
             }
             if eq_ci(&p.name, "svchost.exe") {
@@ -597,7 +597,7 @@ impl<'a> Detector<'a> {
                             "F5",
                             Severity::High,
                             Scope::History,
-                            "Sysmon：可疑程序啟動（樣本資料夾，或由 taskmgr 開出的非系統程式）",
+                            "Sysmon：可疑程序啟動（從木馬資料夾，或由 taskmgr 開出的非系統程式）",
                             format!("{} {img} ← {pimg}", e.time),
                         );
                     } else if e.id == 8
@@ -611,7 +611,7 @@ impl<'a> Detector<'a> {
                             format!("{} {src} → {}（PID {}）", e.time, e.get("TargetImage"), e.get("TargetProcessId")),
                         );
                     } else if e.id == 11 && starts_ci(tf, &inst_prefix) && !ends_ci(tf, r"\refcount.ini") {
-                        self.add("F7", Severity::High, Scope::History, "Sysmon：樣本資料夾內曾建立檔案", format!("{} {tf} ← {img}", e.time));
+                        self.add("F7", Severity::High, Scope::History, "Sysmon：木馬資料夾內曾建立檔案", format!("{} {tf} ← {img}", e.time));
                     }
                 }
             }
@@ -680,7 +680,7 @@ impl<'a> Detector<'a> {
         self.end(6, false);
     }
 
-    // ------------------------------------------------ H. Telegram（樣本會偷工作階段）
+    // ------------------------------------------------ H. Telegram（木馬會偷工作階段）
     fn step_h(&mut self) {
         self.begin(7);
         let users = format!(r"{}\Users", self.ctx.system_drive);

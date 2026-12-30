@@ -106,7 +106,7 @@ fn block(kind: i32, num: &str, text: impl AsRef<str>) -> Block {
     Block { kind, num: ss(num), text: ss(text) }
 }
 
-/// 詳細說明裡若有已知樣本的 SHA-256，回傳它的角色。
+/// 詳細說明裡若有已知木馬相關檔案的 SHA-256，回傳它的角色。
 fn known_role(detail: &str) -> &'static str {
     detail
         .split(|c: char| !c.is_ascii_hexdigit())
@@ -612,8 +612,8 @@ impl State {
 
     fn welcome() -> Vec<SharedString> {
         [
-            format!("樣本資料夾 {INSTALL_DIR}\\ 與已知樣本雜湊、鍵盤側錄檔"),
-            r"C:\Users、C:\ProgramData、光碟與隨身碟上的樣本檔案與釣魚附件".to_string(),
+            format!("木馬資料夾 {INSTALL_DIR}\\ 與已知的木馬檔案雜湊、鍵盤側錄檔"),
+            r"C:\Users、C:\ProgramData、光碟與隨身碟上的木馬檔案與釣魚附件".to_string(),
             format!("排程工作「{TASK_NAME}」（任何 \\Microsoft\\Windows\\ 子資料夾）"),
             "被注入的 svchost、載入 Rainmeter.dll 的程序".to_string(),
             r"Defender 排除 C:\ProgramData、威脅動作被改成「允許」、介面鎖定".to_string(),
@@ -626,11 +626,13 @@ impl State {
 
     fn about(&self) -> Vec<Block> {
         vec![
-            block(3, "", format!("nezumitori-server-rs {TOOL_VERSION}")),
+            block(3, "", format!("nezumitori {TOOL_VERSION}")),
             block(6, "", "檢查並清除「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚附件植入的 server_rs 遠控木馬。檢查只會讀取資料；清除前會先列出要做的動作，經你確認才執行；監看會持續檢查電腦有沒有連到 C2。"),
             block(6, "", "nezumitori 取自日文的「鼠捕り」（捕鼠器）。遠控木馬的英文縮寫 RAT 剛好是老鼠，這個工具專門把它抓出來。"),
+            block(6, "", "作者 whes1015。原始碼以 AGPL-3.0 公開，使用教學與研究報告在網站上："),
+            block(5, "", "https://exptechtw.github.io/nezumitori/"),
             block(0, "", "報告"),
-            block(5, "", format!(r"{}\server_rs-triage\<電腦>-<時間>\", self.ctx.system_drive)),
+            block(5, "", format!(r"{}\nezumitori\<電腦>-<時間>\", self.ctx.system_drive)),
             block(6, "", "report-*.txt 給人看；findings-*.csv／.json 給資訊人員彙整。"),
             block(4, "", "quarantine.zip 內含木馬與鍵盤側錄內容，只交給資安人員，不要開啟。"),
             block(0, "", "鍵盤"),
@@ -646,7 +648,7 @@ impl State {
                 Tone::Danger,
                 "監看發現木馬活動".into(),
                 format!(
-                    "監看到 {} 筆木馬活動（查詢或連到 C2、樣本重新出現）。請立即拔網路線或關閉 Wi-Fi，不要再輸入任何密碼，按「重新檢查」並把報告交給資安人員。",
+                    "監看到 {} 筆木馬活動（查詢或連到 C2、木馬檔案重新出現）。請立即拔網路線或關閉 Wi-Fi，不要再輸入任何密碼，按「重新檢查」並把報告交給資安人員。",
                     self.mon_alarms
                 ),
             );
@@ -713,7 +715,7 @@ impl State {
             if self.ctx.is_admin { "系統管理員" } else { "非系統管理員：結果可能不完整" }
         );
         let status = match (self.running, &self.last) {
-            (Running::No, None) => format!(r"報告會存到 {}\server_rs-triage\", self.ctx.system_drive),
+            (Running::No, None) => format!(r"報告會存到 {}\nezumitori\", self.ctx.system_drive),
             (Running::No, Some(o)) => {
                 let secs = self.elapsed.map(|d| d.as_secs()).unwrap_or(0);
                 match o.kind {
@@ -850,7 +852,7 @@ impl State {
         ui.set_progress_text(ss(ptext));
         ui.set_out_dir(ss(match &self.session_dir {
             Some(d) => d.display().to_string(),
-            None => format!(r"{}\server_rs-triage\", self.ctx.system_drive),
+            None => format!(r"{}\nezumitori\", self.ctx.system_drive),
         }));
         ui.set_empty_kind(match (self.running, &self.last) {
             (Running::No, None) => 0,

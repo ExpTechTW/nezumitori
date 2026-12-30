@@ -23,7 +23,7 @@ nezumitori 是針對特定 Windows 遠控木馬（RAT）家族的檢查、清除
 
 | 子專案 | 木馬 | 版本 | 功能 |
 |---|---|---|---|
-| [`server-rs/`](server-rs/) | server_rs：Rust 撰寫的遠控木馬，以「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚壓縮檔散布 | 2.1.2 | 檢查、清除、監看（DNS 查詢與 C2 連線）。Windows 10／11，單一 exe，有視窗介面與命令列兩種用法 |
+| [`server-rs/`](server-rs/) | server_rs：Rust 撰寫的遠控木馬，以「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚壓縮檔散布 | 2.1.3 | 檢查、清除、監看（DNS 查詢與 C2 連線）。Windows 10／11，單一 exe，有視窗介面與命令列兩種用法 |
 
 ## 快速開始
 
@@ -97,6 +97,6 @@ bun run build    # 輸出到 site/dist/，同時檢查所有站內連結
 
 ## 授權與免責
 
-本專案以 [GNU Affero General Public License v3.0（AGPL-3.0-only）](LICENSE) 釋出。視窗介面使用 [Slint](https://slint.dev)，採用 Slint 免權利金授權（Royalty-free License 2.0），因此程式的「關於」視窗會顯示 Slint 的標誌。
+本專案以 [GNU Affero General Public License v3.0（AGPL-3.0-only）](LICENSE) 釋出。視窗介面使用 [Slint](https://slint.dev)，依 GPLv3 授權使用（AGPL-3.0 第 13 條允許與 GPLv3 授權的程式結合）。
 
 工具依照現有樣本和實驗結果撰寫，不保證能找到所有變種，也不保證清除後電腦完全安全。使用後造成的任何損失由使用者自行承擔。

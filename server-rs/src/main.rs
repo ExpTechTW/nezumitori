@@ -63,7 +63,7 @@ fn main() {
             }
             "version" | "v" => {
                 sys::attach_console();
-                println!("nezumitori-server-rs {}", ioc::TOOL_VERSION);
+                println!("nezumitori {}", ioc::TOOL_VERSION);
                 std::process::exit(0);
             }
             _ => fail(&format!("不認得的參數 {a}（--help 看說明）")),

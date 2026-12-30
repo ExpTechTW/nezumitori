@@ -64,13 +64,13 @@ impl Ctx {
         }
     }
 
-    /// 預設報告資料夾：C:\server_rs-triage\<電腦>-<時間>（沒有系統管理員權限時放 %TEMP%）。
+    /// 預設報告資料夾：C:\nezumitori\<電腦>-<時間>（沒有系統管理員權限時放 %TEMP%）。2.1.2 以前是 C:\server_rs-triage\。
     pub fn default_out_dir(&self) -> PathBuf {
         let stamp = crate::util::stamp();
         if self.is_admin {
-            PathBuf::from(format!(r"{}\server_rs-triage", self.system_drive)).join(format!("{}-{stamp}", self.computer))
+            PathBuf::from(format!(r"{}\nezumitori", self.system_drive)).join(format!("{}-{stamp}", self.computer))
         } else {
-            PathBuf::from(&self.temp).join(format!("server_rs-triage-{}-{stamp}", self.computer))
+            PathBuf::from(&self.temp).join(format!("nezumitori-{}-{stamp}", self.computer))
         }
     }
 }

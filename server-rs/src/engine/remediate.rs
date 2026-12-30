@@ -288,7 +288,7 @@ mod tests {
     /// 從光碟複製出來的木馬檔是唯讀：隔離資料夾要能整個刪掉。
     #[test]
     fn removes_readonly_quarantine() {
-        let dir = std::env::temp_dir().join(format!("triage-q-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nezumitori-q-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("001_a.exe.quarantined");
         std::fs::write(&f, b"x").unwrap();
