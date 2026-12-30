@@ -1,0 +1,351 @@
+// 共用元件：圖示、按鈕、卡片、標籤、統計卡、檢查步驟、分頁列、進度條。
+import { Theme, Tone, Icons } from "theme.slint";
+
+export component Icon inherits Path {
+    in property <string> d;
+    in property <color> color: Theme.text;
+    in property <length> size: 16px;
+    commands: d;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    width: size;
+    height: size;
+    fill: transparent;
+    stroke: color;
+    stroke-width: size / 9.5;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+// 圓形底色裡的圖示（步驟狀態、判定徽章）
+export component RoundIcon {
+    in property <string> d;
+    in property <color> color;
+    in property <color> fill;
+    in property <length> size: 18px;
+    in property <length> icon-size: size * 0.82;
+    in property <length> ring: 0px;
+    width: size;
+    height: size;
+    Rectangle {
+        border-radius: self.width / 2;
+        background: fill;
+        border-width: ring;
+        border-color: color;
+    }
+    if d != "": Icon {
+        d: d;
+        color: color;
+        size: icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.line;
+}
+
+// kind：0 一般、1 強調（藍）、2 危險（紅）
+export component Btn {
+    in property <string> text;
+    in property <string> icon;
+    in property <int> kind: 0;
+    in property <bool> enabled: true;
+    callback clicked;
+    horizontal-stretch: 0;
+    min-height: 34px;
+    max-height: 34px;
+    property <color> base: kind == 1 ? Theme.accent : kind == 2 ? Theme.danger : Theme.card2;
+    property <color> ink: kind == 0 ? Theme.text : Theme.on-strong;
+    bg := Rectangle {
+        border-radius: 5px;
+        background: !root.enabled ? Theme.card2 : ta.pressed ? base.darker(0.12) : ta.has-hover ? (kind == 0 ? Theme.hover : base.brighter(0.08)) : base;
+        border-width: kind == 0 || !root.enabled ? 1px : 0px;
+        border-color: Theme.line;
+        animate background { duration: 90ms; }
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon {
+                d: root.icon;
+                color: root.enabled ? ink : Theme.faint;
+                size: 16px;
+            }
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            color: root.enabled ? ink : Theme.faint;
+            font-size: 14px;
+            font-weight: kind == 0 ? 400 : 600;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// 小型文字按鈕（分頁列右側的「關於」）
+export component LinkBtn {
+    in property <string> text;
+    in property <string> icon;
+    callback clicked;
+    horizontal-stretch: 0;
+    Rectangle {
+        border-radius: 4px;
+        background: ta.has-hover ? Theme.hover : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon {
+                d: root.icon;
+                color: Theme.sub;
+                size: 15px;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.sub;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component Chip {
+    in property <string> text;
+    in property <color> color;
+    in property <color> fill;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    min-height: 20px;
+    max-height: 20px;
+    Rectangle {
+        border-radius: 10px;
+        background: root.fill;
+    }
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        Text {
+            text: root.text;
+            color: root.color;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component StatCard inherits Card {
+    in property <string> label;
+    in property <string> value;
+    in property <string> extra;
+    in property <color> tint: Theme.text;
+    min-height: 74px;
+    VerticalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 11px;
+        padding-bottom: 11px;
+        spacing: 1px;
+        Text {
+            text: root.label;
+            font-size: 12px;
+            color: Theme.sub;
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            Text {
+                text: root.value;
+                font-size: 26px;
+                font-weight: 600;
+                color: root.tint;
+                vertical-alignment: bottom;
+            }
+            if root.extra != "": Text {
+                text: root.extra;
+                font-size: 16px;
+                color: Theme.faint;
+                vertical-alignment: bottom;
+            }
+        }
+    }
+}
+
+// state：0 待檢查、1 進行中、2 無異常、3 有發現、4 略過
+export struct StepRow {
+    name: string,
+    state: int,
+    info: string,
+    tone: Tone,
+}
+
+export component StepItem {
+    in property <StepRow> step;
+    min-height: 34px;
+    max-height: 34px;
+    HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            if step.state == 0: RoundIcon {
+                d: "";
+                fill: transparent;
+                color: Theme.line;
+                ring: 2px;
+            }
+            if step.state == 1: RoundIcon {
+                d: Icons.dot;
+                fill: Theme.accent-bg;
+                color: Theme.accent;
+                ring: 2px;
+                icon-size: 22px;
+            }
+            if step.state == 2: RoundIcon {
+                d: Icons.check;
+                fill: Theme.ok-bg;
+                color: Theme.ok;
+            }
+            if step.state == 3: RoundIcon {
+                d: Icons.alert;
+                fill: Theme.bg(step.tone);
+                color: Theme.fg(step.tone);
+            }
+            if step.state == 4: RoundIcon {
+                d: Icons.dash;
+                fill: transparent;
+                color: Theme.faint;
+                ring: 1.5px;
+            }
+        }
+        Text {
+            text: step.name;
+            font-size: 14px;
+            vertical-alignment: center;
+            color: step.state == 0 || step.state == 4 ? Theme.faint : Theme.text;
+            font-weight: step.state == 1 ? 600 : 400;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            if step.state == 3: Chip {
+                text: step.info;
+                color: Theme.fg(step.tone);
+                fill: Theme.bg(step.tone);
+            }
+            if step.state == 1: Text {
+                text: "進行中";
+                font-size: 12px;
+                color: Theme.accent;
+            }
+            if step.state == 2 || step.state == 4: Text {
+                text: step.info;
+                font-size: 12px;
+                color: Theme.faint;
+            }
+        }
+    }
+}
+
+export component ProgressBar {
+    in property <float> value;
+    in property <color> color: Theme.accent;
+    min-height: 4px;
+    max-height: 4px;
+    Rectangle {
+        border-radius: 2px;
+        background: Theme.line;
+    }
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.value, 0, 1);
+        border-radius: 2px;
+        background: root.color;
+    }
+}
+
+// 不確定進度（執行中）：一段色塊左右來回
+export component BusyBar inherits Rectangle {
+    in property <color> tint: Theme.accent;
+    min-height: 3px;
+    max-height: 3px;
+    clip: true;
+    property <length> seg: self.width * 0.3;
+    property <float> t: mod(animation-tick(), 1400ms) / 1400ms;
+    Rectangle {
+        x: (parent.width + seg) * t - seg;
+        width: seg;
+        border-radius: 2px;
+        background: root.tint;
+    }
+}
+
+export component TabItem {
+    in property <string> text;
+    in property <string> count;
+    // 數字用紅色（監看警報）
+    in property <bool> alert;
+    in property <bool> selected;
+    callback clicked;
+    horizontal-stretch: 0;
+    VerticalLayout {
+        spacing: 0;
+        HorizontalLayout {
+            spacing: 6px;
+            padding-bottom: 9px;
+            Text {
+                text: root.text;
+                font-size: 14px;
+                color: root.selected ? Theme.text : ta.has-hover ? Theme.text : Theme.sub;
+                font-weight: root.selected ? 600 : 400;
+                vertical-alignment: center;
+            }
+            if root.count != "": VerticalLayout {
+                alignment: center;
+                Chip {
+                    text: root.count;
+                    color: root.alert ? Theme.danger : Theme.accent;
+                    fill: root.alert ? Theme.danger-bg : Theme.accent-bg;
+                }
+            }
+        }
+        Rectangle {
+            height: 3px;
+            border-radius: 1.5px;
+            background: root.selected ? Theme.accent : transparent;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}

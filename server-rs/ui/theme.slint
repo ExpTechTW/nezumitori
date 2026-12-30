@@ -1,0 +1,66 @@
+// 配色與字型：Windows 11 Fluent 風格，深淺色跟隨系統（Theme.force 可固定，給截圖用）。
+import { Palette } from "std-widgets.slint";
+
+// 判定色調：neutral 尚未檢查、busy 執行中、ok 未發現、warn 曾經感染或可疑、danger 現在仍有木馬
+export enum Tone { neutral, busy, ok, warn, danger }
+
+export global Theme {
+    // 0 跟隨系統、1 淺色、2 深色
+    in property <int> force: 0;
+    out property <bool> dark: force == 2 || (force == 0 && Palette.color-scheme == ColorScheme.dark);
+
+    in property <string> ui-font: "Microsoft JhengHei UI";
+    in property <string> mono-font: "Consolas";
+
+    out property <color> win: dark ? #202020 : #f3f3f3;
+    out property <color> card: dark ? #2b2b2b : #ffffff;
+    out property <color> card2: dark ? #262626 : #f9f9f9;
+    out property <color> line: dark ? #3a3a3a : #e5e5e5;
+    out property <color> hover: dark ? #353535 : #f0f0f0;
+    out property <color> text: dark ? #ffffff : #1b1b1b;
+    out property <color> sub: dark ? #c5c5c5 : #616161;
+    out property <color> faint: dark ? #8f8f8f : #8a8a8a;
+    out property <color> accent: dark ? #60cdff : #005fb8;
+    out property <color> accent-bg: dark ? #19364a : #e5f0fb;
+    out property <color> danger: dark ? #ff99a4 : #c42b1c;
+    out property <color> danger-bg: dark ? #442726 : #fde7e9;
+    out property <color> warn: dark ? #fce100 : #9d5d00;
+    out property <color> warn-bg: dark ? #433519 : #fff4ce;
+    out property <color> ok: dark ? #6ccb5f : #0f7b0f;
+    out property <color> ok-bg: dark ? #393d1b : #dff6dd;
+    out property <color> hist: dark ? #c5b4ff : #6b4fbb;
+    out property <color> sel: dark ? #333d47 : #eaf2fb;
+    // 實心按鈕上的文字：深色模式的強調色很亮，文字要用深色
+    out property <color> on-strong: dark ? #1b1b1b : #ffffff;
+    out property <color> scrim: dark ? #000000a0 : #00000060;
+
+    public pure function fg(t: Tone) -> color {
+        if t == Tone.ok { return ok; }
+        if t == Tone.warn { return warn; }
+        if t == Tone.danger { return danger; }
+        return accent;
+    }
+    public pure function bg(t: Tone) -> color {
+        if t == Tone.ok { return ok-bg; }
+        if t == Tone.warn { return warn-bg; }
+        if t == Tone.danger { return danger-bg; }
+        return accent-bg;
+    }
+}
+
+// 24x24 的線條圖示（SVG path）
+export global Icons {
+    out property <string> shield: "M12 2.5l7.5 2.8v5.7c0 4.8-3.2 8.9-7.5 10.5-4.3-1.6-7.5-5.7-7.5-10.5V5.3z";
+    out property <string> alert: "M12 7.5v5.5M12 16.4v.2";
+    out property <string> check: "M8.2 12.2l2.6 2.6 5-5.4";
+    out property <string> refresh: "M4.5 12a7.5 7.5 0 0 1 13.2-4.9M19.5 12a7.5 7.5 0 0 1-13.2 4.9M18 3.5v4h-4M6 20.5v-4h4";
+    out property <string> folder: "M3.5 6.5h6l2 2h9v10h-17z";
+    out property <string> power: "M12 3.5v7.5M7 6.6a7.5 7.5 0 1 0 10 0";
+    out property <string> search: "M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.4 15.4L20 20";
+    out property <string> eye: "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9.3a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z";
+    out property <string> stop: "M7.5 7.5h9v9h-9z";
+    out property <string> info: "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 11v5.5M12 7.8v.2";
+    out property <string> cross: "M8.5 8.5l7 7M15.5 8.5l-7 7";
+    out property <string> dash: "M8 12h8";
+    out property <string> dot: "M12 11.9v.2";
+}

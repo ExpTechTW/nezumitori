@@ -1,0 +1,1244 @@
+// 主視窗。狀態全部由 Rust（src/gui/mod.rs）計算後填入，這裡只負責版面。
+import { ScrollView, ListView, AboutSlint } from "std-widgets.slint";
+import { Theme, Tone, Icons } from "theme.slint";
+import { Icon, RoundIcon, Card, Btn, LinkBtn, Chip, StatCard, StepRow, StepItem, ProgressBar, BusyBar, TabItem } from "widgets.slint";
+
+export { Theme, Tone, StepRow }
+
+// sev：0 高、1 中、2 資訊；known：雜湊符合的已知樣本角色（沒有則空字串）
+export struct FindingRow {
+    sev: int,
+    sev-text: string,
+    current: bool,
+    scope-text: string,
+    id: string,
+    title: string,
+    detail: string,
+    known: string,
+}
+
+// 清除紀錄 kind：0 成功、1 注意、2 失敗、3 一般、4 重要提醒
+// 執行過程 kind：0 步驟、1 備註、2 一般、3 清除、4 錯誤
+export struct LogRow {
+    kind: int,
+    time: string,
+    text: string,
+}
+
+// 建議分頁 kind：0 標題、1 編號項目、2 項目符號、3 判定、4 警告、5 可複製的路徑、6 一般說明
+export struct Block {
+    kind: int,
+    num: string,
+    text: string,
+}
+
+export enum ModalKind { none, confirm-clean, confirm-reboot, rebooting, message, about }
+
+component FindingItem {
+    in property <FindingRow> data;
+    in property <bool> selected;
+    callback clicked;
+    height: 36px;
+    Rectangle {
+        background: root.selected ? Theme.sel : ta.has-hover ? Theme.hover : transparent;
+    }
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Theme.line;
+    }
+    if root.selected: Rectangle {
+        x: 0;
+        width: 3px;
+        height: parent.height - 12px;
+        y: 6px;
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            width: 48px;
+            HorizontalLayout {
+                alignment: start;
+                Chip {
+                    text: data.sev-text;
+                    color: data.sev == 0 ? Theme.danger : data.sev == 1 ? Theme.warn : Theme.sub;
+                    fill: data.sev == 0 ? Theme.danger-bg : data.sev == 1 ? Theme.warn-bg : Theme.line;
+                }
+            }
+        }
+        Text {
+            width: 40px;
+            text: data.scope-text;
+            font-size: 13px;
+            color: data.current ? Theme.danger : Theme.hist;
+            vertical-alignment: center;
+        }
+        Text {
+            width: 30px;
+            text: data.id;
+            font-family: Theme.mono-font;
+            font-size: 13px;
+            color: Theme.sub;
+            vertical-alignment: center;
+        }
+        Text {
+            text: data.title;
+            font-size: 13.5px;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    ta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component FindingsView {
+    in property <[FindingRow]> findings;
+    in-out property <int> selected;
+    property <FindingRow> cur: selected >= 0 && selected < findings.length ? findings[selected] : { };
+    callback picked();
+
+    // 鍵盤移動選取時，讓選到的列保持在可見範圍內
+    changed selected => {
+        if selected >= 0 {
+            if selected * 36px < -lv.content-y {
+                lv.content-y = -selected * 36px;
+            } else if (selected + 1) * 36px > -lv.content-y + lv.visible-height {
+                lv.content-y = -((selected + 1) * 36px - lv.visible-height);
+            }
+        }
+    }
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 10px;
+            height: 32px;
+            Text {
+                width: 48px;
+                text: "等級";
+                font-size: 12px;
+                color: Theme.faint;
+                vertical-alignment: center;
+            }
+            Text {
+                width: 40px;
+                text: "範圍";
+                font-size: 12px;
+                color: Theme.faint;
+                vertical-alignment: center;
+            }
+            Text {
+                width: 30px;
+                text: "代號";
+                font-size: 12px;
+                color: Theme.faint;
+                vertical-alignment: center;
+            }
+            Text {
+                text: "說明";
+                font-size: 12px;
+                color: Theme.faint;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+        lv := ListView {
+            vertical-stretch: 1;
+            for f[i] in root.findings: FindingItem {
+                data: f;
+                selected: i == root.selected;
+                clicked => {
+                    root.selected = i;
+                    root.picked();
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            padding-top: 10px;
+            padding-bottom: 14px;
+            Rectangle {
+                height: 148px;
+                background: Theme.card2;
+                border-radius: 6px;
+                border-width: 1px;
+                border-color: Theme.line;
+                VerticalLayout {
+                    padding-left: 16px;
+                    padding-right: 10px;
+                    padding-top: 12px;
+                    padding-bottom: 10px;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            Chip {
+                                text: cur.sev-text;
+                                color: cur.sev == 0 ? Theme.danger : cur.sev == 1 ? Theme.warn : Theme.sub;
+                                fill: cur.sev == 0 ? Theme.danger-bg : cur.sev == 1 ? Theme.warn-bg : Theme.line;
+                            }
+                        }
+                        Text {
+                            text: cur.scope-text;
+                            font-size: 13px;
+                            color: cur.current ? Theme.danger : Theme.hist;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: cur.id;
+                            font-family: Theme.mono-font;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: cur.title;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "第 \{selected + 1} / \{findings.length} 項";
+                            font-size: 12px;
+                            color: Theme.faint;
+                            vertical-alignment: center;
+                        }
+                    }
+                    dsv := ScrollView {
+                        vertical-stretch: 1;
+                        content-width: self.visible-width;
+                        content-height: dt.preferred-height;
+                        dt := TextInput {
+                            width: dsv.visible-width - 8px;
+                            read-only: true;
+                            single-line: false;
+                            wrap: word-wrap;
+                            text: cur.detail;
+                            color: Theme.sub;
+                            font-size: 13px;
+                            selection-background-color: Theme.accent-bg;
+                            selection-foreground-color: Theme.text;
+                        }
+                    }
+                    if cur.known != "": HorizontalLayout {
+                        spacing: 6px;
+                        VerticalLayout {
+                            alignment: center;
+                            RoundIcon {
+                                d: Icons.alert;
+                                size: 16px;
+                                color: Theme.on-strong;
+                                fill: Theme.danger;
+                            }
+                        }
+                        Text {
+                            text: "雜湊符合已知樣本：" + cur.known;
+                            font-size: 13px;
+                            color: Theme.danger;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 建議分頁、關於對話框共用的文字區塊
+component BlockItem {
+    in property <Block> b;
+    VerticalLayout {
+        if b.kind == 0: VerticalLayout {
+            padding-top: 8px;
+            Text {
+                text: b.text;
+                font-size: 14px;
+                font-weight: 600;
+                color: Theme.accent;
+            }
+        }
+        if b.kind == 1: HorizontalLayout {
+            spacing: 6px;
+            Text {
+                width: 22px;
+                text: b.num;
+                font-weight: 600;
+                color: Theme.accent;
+            }
+            Text {
+                text: b.text;
+                wrap: word-wrap;
+                color: Theme.text;
+                horizontal-stretch: 1;
+            }
+        }
+        if b.kind == 2: HorizontalLayout {
+            spacing: 6px;
+            Text {
+                width: 14px;
+                text: "•";
+                color: Theme.faint;
+            }
+            Text {
+                text: b.text;
+                wrap: word-wrap;
+                color: Theme.sub;
+                font-size: 13px;
+                horizontal-stretch: 1;
+            }
+        }
+        if b.kind == 3: Text {
+            text: b.text;
+            wrap: word-wrap;
+            font-size: 15px;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        if b.kind == 4: Rectangle {
+            background: Theme.warn-bg;
+            border-radius: 6px;
+            HorizontalLayout {
+                padding: 10px;
+                padding-left: 12px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: start;
+                    Icon {
+                        d: Icons.alert;
+                        color: Theme.warn;
+                        size: 18px;
+                    }
+                }
+                Text {
+                    text: b.text;
+                    wrap: word-wrap;
+                    color: Theme.warn;
+                    font-size: 13px;
+                    font-weight: 600;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+        if b.kind == 5: TextInput {
+            text: b.text;
+            read-only: true;
+            single-line: false;
+            wrap: word-wrap;
+            color: Theme.sub;
+            font-size: 13px;
+            selection-background-color: Theme.accent-bg;
+            selection-foreground-color: Theme.text;
+        }
+        if b.kind == 6: Text {
+            text: b.text;
+            wrap: word-wrap;
+            color: Theme.sub;
+            font-size: 13px;
+        }
+    }
+}
+
+// 可捲動的文字清單；follow 時新內容出現會捲到最底
+component Scroller inherits ScrollView {
+    in property <bool> follow: false;
+    in property <length> inner-height;
+    content-width: self.visible-width;
+    content-height: inner-height;
+    changed content-height => {
+        if follow {
+            self.content-y = min(0px, self.visible-height - self.content-height);
+        }
+    }
+}
+
+component Empty {
+    in property <string> text;
+    in property <string> icon;
+    in property <Tone> tone: Tone.neutral;
+    VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        if root.icon != "": HorizontalLayout {
+            alignment: center;
+            RoundIcon {
+                d: root.icon;
+                size: 52px;
+                icon-size: 30px;
+                color: Theme.fg(tone);
+                fill: Theme.bg(tone);
+            }
+        }
+        Text {
+            text: root.text;
+            horizontal-alignment: center;
+            font-size: root.icon != "" ? 16px : 14px;
+            font-weight: root.icon != "" ? 600 : 400;
+            color: root.icon != "" ? Theme.fg(tone) : Theme.sub;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "server_rs 排查工具";
+    preferred-width: 1200px;
+    preferred-height: 720px;
+    min-width: 980px;
+    min-height: 640px;
+    background: Theme.win;
+    default-font-family: Theme.ui-font;
+    default-font-size: 14px;
+    forward-focus: fs;
+
+    // 判定橫幅
+    in property <Tone> tone: Tone.neutral;
+    in property <bool> busy;
+    in property <bool> cleaning;
+    in property <bool> demo;
+    in property <string> hero-title: "尚未檢查";
+    in property <string> hero-sub;
+    in property <string> hero-meta;
+    // 按鈕
+    in property <string> check-text: "開始檢查";
+    in property <bool> can-check: true;
+    in property <bool> can-clean;
+    in property <bool> can-reboot;
+    in property <bool> can-open;
+    // 監看
+    in property <bool> monitoring;
+    in property <bool> can-monitor: true;
+    in property <bool> show-monitor-button;
+    in property <bool> mon-alarm;
+    in property <string> mon-title: "尚未監看";
+    in property <string> mon-sub;
+    in property <string> mon-count;
+    // 監看紀錄 kind：0 正常、1 注意、2 警報、3 資訊
+    in property <[LogRow]> mon;
+    in property <[string]> mon-help;
+    // 0 檢查、1 清除、2 重新開機、-1 沒有主要按鈕
+    in property <int> primary: 0;
+    // 統計
+    in property <string> stat-high: "–";
+    in property <string> stat-medium: "–";
+    in property <string> stat-current: "–";
+    in property <string> stat-history;
+    in property <string> stat-files: "–";
+    // 左欄
+    in property <[StepRow]> steps;
+    in property <float> progress;
+    in property <string> progress-text;
+    in property <string> out-dir;
+    // 分頁
+    in-out property <int> tab: 0;
+    in property <[FindingRow]> findings;
+    in-out property <int> selected: 0;
+    // 0 尚未檢查（顯示說明）、1 檢查中、2 沒有發現
+    in property <int> empty-kind: 0;
+    in property <[string]> welcome;
+    in property <[Block]> advice;
+    in property <[LogRow]> remed;
+    in property <[LogRow]> log;
+    // 對話框
+    in-out property <ModalKind> modal: ModalKind.none;
+    in property <string> modal-title;
+    in property <string> modal-body;
+    in property <[string]> clean-items;
+    in property <string> clean-warn;
+    in property <string> clean-out;
+    in property <[Block]> about;
+
+    callback check();
+    callback clean();
+    callback clean-confirmed();
+    callback reboot();
+    callback reboot-confirmed();
+    callback open-folder();
+    callback toggle-monitor();
+
+    fs := FocusScope {
+        // 鍵盤（與舊版文字介面相同）：C 檢查、R 清除、B 重新開機、M 監看、O 報告資料夾、1–5 分頁、↑↓ 選擇、
+        // 對話框裡 Y 確認、N 或 Esc 取消
+        key-pressed(event) => {
+            if event.modifiers.control || event.modifiers.alt || event.modifiers.meta {
+                return reject;
+            }
+            if root.modal == ModalKind.confirm-clean || root.modal == ModalKind.confirm-reboot {
+                if event.text == "y" || event.text == "Y" {
+                    if root.modal == ModalKind.confirm-clean {
+                        root.modal = ModalKind.none;
+                        root.clean-confirmed();
+                    } else {
+                        root.modal = ModalKind.none;
+                        root.reboot-confirmed();
+                    }
+                    return accept;
+                }
+                if event.text == "n" || event.text == "N" || event.text == Key.Escape {
+                    root.modal = ModalKind.none;
+                    return accept;
+                }
+                return reject;
+            }
+            if root.modal != ModalKind.none {
+                if event.text == Key.Escape || event.text == Key.Return || event.text == " " {
+                    root.modal = ModalKind.none;
+                    return accept;
+                }
+                return reject;
+            }
+            if (event.text == "c" || event.text == "C") && root.can-check {
+                root.check();
+                return accept;
+            }
+            if (event.text == "r" || event.text == "R") && root.can-clean {
+                root.clean();
+                return accept;
+            }
+            if (event.text == "b" || event.text == "B") && root.can-reboot {
+                root.reboot();
+                return accept;
+            }
+            if (event.text == "o" || event.text == "O") && root.can-open {
+                root.open-folder();
+                return accept;
+            }
+            if event.text == "m" || event.text == "M" {
+                root.toggle-monitor();
+                return accept;
+            }
+            if event.text == "1" || event.text == "2" || event.text == "3" || event.text == "4" || event.text == "5" {
+                root.tab = event.text.to-float() - 1;
+                return accept;
+            }
+            if root.tab == 0 && root.findings.length > 0 {
+                if event.text == Key.UpArrow {
+                    root.selected = max(0, root.selected - 1);
+                    return accept;
+                }
+                if event.text == Key.DownArrow {
+                    root.selected = min(root.findings.length - 1, root.selected + 1);
+                    return accept;
+                }
+                if event.text == Key.Home {
+                    root.selected = 0;
+                    return accept;
+                }
+                if event.text == Key.End {
+                    root.selected = root.findings.length - 1;
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        VerticalLayout {
+            padding: 20px;
+            padding-top: 16px;
+            spacing: 14px;
+
+            // ---------------------------------------------------- 判定橫幅
+            Card {
+                vertical-stretch: 0;
+                VerticalLayout {
+                    HorizontalLayout {
+                        padding-top: 18px;
+                        padding-bottom: 18px;
+                        padding-left: 22px;
+                        padding-right: 20px;
+                        spacing: 18px;
+                        VerticalLayout {
+                            alignment: center;
+                            RoundIcon {
+                                size: 60px;
+                                icon-size: 32px;
+                                d: root.tone == Tone.ok ? Icons.shield + Icons.check
+                                    : root.tone == Tone.warn || root.tone == Tone.danger ? Icons.shield + Icons.alert
+                                    : root.busy && !root.cleaning ? Icons.search : Icons.shield;
+                                color: Theme.fg(root.tone);
+                                fill: Theme.bg(root.tone);
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Text {
+                                    text: root.hero-title;
+                                    font-size: 26px;
+                                    font-weight: 600;
+                                    color: Theme.fg(root.tone);
+                                }
+                                if root.demo: VerticalLayout {
+                                    alignment: center;
+                                    Chip {
+                                        text: "示範模式";
+                                        color: Theme.warn;
+                                        fill: Theme.warn-bg;
+                                    }
+                                }
+                            }
+                            Text {
+                                text: root.hero-sub;
+                                font-size: 14px;
+                                color: Theme.sub;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: root.hero-meta;
+                                font-size: 12px;
+                                color: Theme.faint;
+                                overflow: elide;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Btn {
+                                    text: root.check-text;
+                                    icon: root.primary == 0 ? Icons.search : Icons.refresh;
+                                    kind: root.primary == 0 ? 1 : 0;
+                                    enabled: root.can-check;
+                                    clicked => {
+                                        root.check();
+                                    }
+                                }
+                                if root.can-open: Btn {
+                                    text: "報告資料夾";
+                                    icon: Icons.folder;
+                                    clicked => {
+                                        root.open-folder();
+                                    }
+                                }
+                                if root.can-clean: Btn {
+                                    text: "清除木馬";
+                                    icon: Icons.shield + Icons.check;
+                                    kind: root.primary == 1 ? 2 : 0;
+                                    clicked => {
+                                        root.clean();
+                                    }
+                                }
+                                if root.can-reboot: Btn {
+                                    text: "重新開機";
+                                    icon: Icons.power;
+                                    kind: root.primary == 2 ? 2 : 0;
+                                    clicked => {
+                                        root.reboot();
+                                    }
+                                }
+                                if root.show-monitor-button: Btn {
+                                    text: root.monitoring ? "停止監看" : "開始監看";
+                                    icon: root.monitoring ? Icons.stop : Icons.eye;
+                                    clicked => {
+                                        root.toggle-monitor();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // 執行中：橫幅底部一條來回移動的色塊（不佔版面，橫幅高度不變）
+                if root.busy: BusyBar {
+                    x: 22px;
+                    y: parent.height - 7px;
+                    width: parent.width - 44px;
+                    height: 3px;
+                    tint: Theme.accent;
+                }
+            }
+
+            // ---------------------------------------------------- 統計
+            HorizontalLayout {
+                spacing: 14px;
+                vertical-stretch: 0;
+                StatCard {
+                    label: "高風險";
+                    value: root.stat-high;
+                    tint: root.stat-high == "0" || root.stat-high == "–" ? Theme.text : Theme.danger;
+                }
+                StatCard {
+                    label: "中風險";
+                    value: root.stat-medium;
+                    tint: root.stat-medium == "0" || root.stat-medium == "–" ? Theme.text : Theme.warn;
+                }
+                StatCard {
+                    label: "現況 ／ 歷史";
+                    value: root.stat-current;
+                    extra: root.stat-history;
+                }
+                StatCard {
+                    label: "掃描檔案";
+                    value: root.stat-files;
+                }
+            }
+
+            // ---------------------------------------------------- 主區
+            HorizontalLayout {
+                spacing: 14px;
+                vertical-stretch: 1;
+
+                Card {
+                    width: 300px;
+                    VerticalLayout {
+                        padding-top: 16px;
+                        padding-bottom: 16px;
+                        padding-left: 18px;
+                        padding-right: 18px;
+                        Text {
+                            text: "檢查項目";
+                            font-size: 14px;
+                            font-weight: 600;
+                        }
+                        Rectangle {
+                            height: 8px;
+                        }
+                        for s in root.steps: StepItem {
+                            step: s;
+                        }
+                        Rectangle {
+                            height: 14px;
+                        }
+                        ProgressBar {
+                            value: root.progress;
+                            color: root.tone == Tone.ok ? Theme.ok : root.tone == Tone.warn ? Theme.warn : root.tone == Tone.danger ? Theme.danger : Theme.accent;
+                        }
+                        Rectangle {
+                            height: 6px;
+                        }
+                        Text {
+                            text: root.progress-text;
+                            font-size: 12px;
+                            color: Theme.sub;
+                            wrap: word-wrap;
+                            overflow: elide;
+                            height: 34px;
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                        }
+                        Text {
+                            text: "報告資料夾";
+                            font-size: 12px;
+                            color: Theme.sub;
+                        }
+                        Rectangle {
+                            height: 3px;
+                        }
+                        Text {
+                            text: root.out-dir;
+                            font-size: 12px;
+                            color: root.can-open ? (out-ta.has-hover ? Theme.accent.darker(0.15) : Theme.accent) : Theme.faint;
+                            wrap: word-wrap;
+                            out-ta := TouchArea {
+                                enabled: root.can-open;
+                                mouse-cursor: root.can-open ? pointer : default;
+                                clicked => {
+                                    root.open-folder();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Card {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        HorizontalLayout {
+                            padding-left: 20px;
+                            padding-right: 10px;
+                            padding-top: 12px;
+                            spacing: 26px;
+                            TabItem {
+                                text: "發現項目";
+                                count: root.findings.length > 0 ? "\{root.findings.length}" : "";
+                                selected: root.tab == 0;
+                                clicked => {
+                                    root.tab = 0;
+                                }
+                            }
+                            TabItem {
+                                text: "建議";
+                                selected: root.tab == 1;
+                                clicked => {
+                                    root.tab = 1;
+                                }
+                            }
+                            TabItem {
+                                text: "清除紀錄";
+                                count: root.remed.length > 0 ? "\{root.remed.length}" : "";
+                                selected: root.tab == 2;
+                                clicked => {
+                                    root.tab = 2;
+                                }
+                            }
+                            TabItem {
+                                text: "執行過程";
+                                selected: root.tab == 3;
+                                clicked => {
+                                    root.tab = 3;
+                                }
+                            }
+                            TabItem {
+                                text: "監看";
+                                count: root.mon-count;
+                                alert: true;
+                                selected: root.tab == 4;
+                                clicked => {
+                                    root.tab = 4;
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                            }
+                            VerticalLayout {
+                                alignment: start;
+                                LinkBtn {
+                                    text: "關於";
+                                    icon: Icons.info;
+                                    height: 28px;
+                                    clicked => {
+                                        root.modal = ModalKind.about;
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.line;
+                        }
+
+                        // 發現項目
+                        if root.tab == 0 && root.findings.length > 0: FindingsView {
+                            vertical-stretch: 1;
+                            findings: root.findings;
+                            selected <=> root.selected;
+                            picked => {
+                                fs.focus();
+                            }
+                        }
+                        if root.tab == 0 && root.findings.length == 0 && root.empty-kind == 0: Scroller {
+                            vertical-stretch: 1;
+                            inner-height: wl.preferred-height;
+                            wl := VerticalLayout {
+                                width: parent.width;
+                                padding: 22px;
+                                padding-right: 26px;
+                                spacing: 8px;
+                                Text {
+                                    text: "排查「違規違紀人員稽查名單公示」「稅務審查通告」等釣魚附件植入的遠控木馬（server_rs）";
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                    wrap: word-wrap;
+                                }
+                                Rectangle {
+                                    height: 4px;
+                                }
+                                Text {
+                                    text: "檢查項目";
+                                    font-weight: 600;
+                                    color: Theme.accent;
+                                }
+                                for w in root.welcome: BlockItem {
+                                    b: { kind: 2, text: w };
+                                }
+                                Rectangle {
+                                    height: 6px;
+                                }
+                                BlockItem {
+                                    b: { kind: 6, text: "按右上角的「開始檢查」，大約 1 到 3 分鐘。檢查只會讀取，不會修改任何東西；清除要另外按「清除木馬」並確認。「監看」分頁可以掛著，持續檢查有沒有連到木馬的 C2。" };
+                                }
+                            }
+                        }
+                        if root.tab == 0 && root.findings.length == 0 && root.empty-kind == 1: Empty {
+                            vertical-stretch: 1;
+                            text: "檢查中，目前沒有發現…";
+                        }
+                        if root.tab == 0 && root.findings.length == 0 && root.empty-kind == 2: Empty {
+                            vertical-stretch: 1;
+                            icon: Icons.check;
+                            tone: Tone.ok;
+                            text: "沒有任何發現";
+                        }
+
+                        // 建議
+                        if root.tab == 1 && root.advice.length == 0: Empty {
+                            vertical-stretch: 1;
+                            text: "完成檢查後，這裡會顯示建議與檢查備註。";
+                        }
+                        if root.tab == 1 && root.advice.length > 0: Scroller {
+                            vertical-stretch: 1;
+                            inner-height: al.preferred-height;
+                            al := VerticalLayout {
+                                width: parent.width;
+                                padding: 22px;
+                                padding-right: 26px;
+                                spacing: 8px;
+                                for b in root.advice: BlockItem {
+                                    b: b;
+                                }
+                            }
+                        }
+
+                        // 清除紀錄
+                        if root.tab == 2 && root.remed.length == 0: Empty {
+                            vertical-stretch: 1;
+                            text: root.can-clean ? "按「清除木馬」開始清除，會先列出要做的動作請你確認。" : "還沒有清除紀錄。檢查發現木馬痕跡後，可以按「清除木馬」。";
+                        }
+                        if root.tab == 2 && root.remed.length > 0: Scroller {
+                            vertical-stretch: 1;
+                            follow: true;
+                            inner-height: rl.preferred-height;
+                            rl := VerticalLayout {
+                                width: parent.width;
+                                padding: 18px;
+                                padding-right: 24px;
+                                spacing: 9px;
+                                for r in root.remed: HorizontalLayout {
+                                    spacing: 10px;
+                                    if r.kind == 4: Rectangle {
+                                        background: Theme.warn-bg;
+                                        border-radius: 6px;
+                                        HorizontalLayout {
+                                            padding: 10px;
+                                            padding-left: 12px;
+                                            spacing: 8px;
+                                            VerticalLayout {
+                                                alignment: start;
+                                                Icon {
+                                                    d: Icons.power;
+                                                    color: Theme.warn;
+                                                    size: 18px;
+                                                }
+                                            }
+                                            Text {
+                                                text: r.text;
+                                                wrap: word-wrap;
+                                                color: Theme.warn;
+                                                font-size: 13px;
+                                                font-weight: 600;
+                                                horizontal-stretch: 1;
+                                            }
+                                        }
+                                    }
+                                    if r.kind != 4: VerticalLayout {
+                                        alignment: start;
+                                        RoundIcon {
+                                            size: 18px;
+                                            d: r.kind == 0 ? Icons.check : r.kind == 1 ? Icons.alert : r.kind == 2 ? Icons.cross : Icons.dot;
+                                            color: r.kind == 0 ? Theme.ok : r.kind == 1 ? Theme.warn : r.kind == 2 ? Theme.danger : Theme.accent;
+                                            fill: r.kind == 0 ? Theme.ok-bg : r.kind == 1 ? Theme.warn-bg : r.kind == 2 ? Theme.danger-bg : Theme.accent-bg;
+                                        }
+                                    }
+                                    if r.kind != 4: Text {
+                                        text: r.time;
+                                        width: 58px;
+                                        font-family: Theme.mono-font;
+                                        font-size: 12px;
+                                        color: Theme.faint;
+                                    }
+                                    if r.kind != 4: Text {
+                                        text: r.text;
+                                        wrap: word-wrap;
+                                        font-size: 13px;
+                                        color: r.kind == 2 ? Theme.danger : Theme.text;
+                                        horizontal-stretch: 1;
+                                    }
+                                }
+                            }
+                        }
+
+                        // 執行過程
+                        if root.tab == 3 && root.log.length == 0: Empty {
+                            vertical-stretch: 1;
+                            text: "還沒有執行紀錄。";
+                        }
+                        if root.tab == 3 && root.log.length > 0: Scroller {
+                            vertical-stretch: 1;
+                            follow: true;
+                            inner-height: ll.preferred-height;
+                            ll := VerticalLayout {
+                                width: parent.width;
+                                padding: 16px;
+                                padding-right: 24px;
+                                spacing: 5px;
+                                for l in root.log: HorizontalLayout {
+                                    spacing: 10px;
+                                    Text {
+                                        text: l.time;
+                                        width: 58px;
+                                        font-family: Theme.mono-font;
+                                        font-size: 12px;
+                                        color: Theme.faint;
+                                    }
+                                    Text {
+                                        text: l.text;
+                                        wrap: word-wrap;
+                                        font-size: 13px;
+                                        font-weight: l.kind == 0 || l.kind == 4 ? 600 : 400;
+                                        color: l.kind == 0 ? Theme.accent : l.kind == 1 ? Theme.sub : l.kind == 3 ? Theme.ok : l.kind == 4 ? Theme.danger : Theme.text;
+                                        horizontal-stretch: 1;
+                                    }
+                                }
+                            }
+                        }
+
+                        // 監看
+                        if root.tab == 4: VerticalLayout {
+                            vertical-stretch: 1;
+                            HorizontalLayout {
+                                padding: 14px;
+                                padding-left: 18px;
+                                padding-right: 16px;
+                                spacing: 12px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    RoundIcon {
+                                        size: 36px;
+                                        icon-size: 20px;
+                                        d: root.mon-alarm ? Icons.alert : Icons.eye;
+                                        color: root.mon-alarm ? Theme.danger : root.monitoring ? Theme.accent : Theme.sub;
+                                        fill: root.mon-alarm ? Theme.danger-bg : root.monitoring ? Theme.accent-bg : Theme.line;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 2px;
+                                    horizontal-stretch: 1;
+                                    Text {
+                                        text: root.mon-title;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                        color: root.mon-alarm ? Theme.danger : Theme.text;
+                                    }
+                                    Text {
+                                        text: root.mon-sub;
+                                        font-size: 12px;
+                                        color: Theme.sub;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Btn {
+                                        text: root.monitoring ? "停止監看" : "開始監看";
+                                        icon: root.monitoring ? Icons.stop : Icons.eye;
+                                        kind: root.monitoring ? 0 : 1;
+                                        clicked => {
+                                            root.toggle-monitor();
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.line;
+                            }
+                            if root.mon.length == 0: Scroller {
+                                vertical-stretch: 1;
+                                inner-height: hl.preferred-height;
+                                hl := VerticalLayout {
+                                    width: parent.width;
+                                    padding: 22px;
+                                    padding-right: 26px;
+                                    spacing: 8px;
+                                    Text {
+                                        text: "監看會做什麼";
+                                        font-weight: 600;
+                                        color: Theme.accent;
+                                    }
+                                    for h in root.mon-help: BlockItem {
+                                        b: { kind: 2, text: h };
+                                    }
+                                }
+                            }
+                            if root.mon.length > 0: Scroller {
+                                vertical-stretch: 1;
+                                follow: true;
+                                inner-height: ml.preferred-height;
+                                ml := VerticalLayout {
+                                    width: parent.width;
+                                    padding: 18px;
+                                    padding-right: 24px;
+                                    spacing: 9px;
+                                    for r in root.mon: HorizontalLayout {
+                                        spacing: 10px;
+                                        VerticalLayout {
+                                            alignment: start;
+                                            RoundIcon {
+                                                size: 18px;
+                                                d: r.kind == 0 ? Icons.check : r.kind == 1 || r.kind == 2 ? Icons.alert : Icons.dot;
+                                                color: r.kind == 0 ? Theme.ok : r.kind == 1 ? Theme.warn : r.kind == 2 ? Theme.danger : Theme.accent;
+                                                fill: r.kind == 0 ? Theme.ok-bg : r.kind == 1 ? Theme.warn-bg : r.kind == 2 ? Theme.danger-bg : Theme.accent-bg;
+                                            }
+                                        }
+                                        Text {
+                                            text: r.time;
+                                            width: 58px;
+                                            font-family: Theme.mono-font;
+                                            font-size: 12px;
+                                            color: Theme.faint;
+                                        }
+                                        Text {
+                                            text: r.text;
+                                            wrap: word-wrap;
+                                            font-size: 13px;
+                                            font-weight: r.kind == 2 ? 600 : 400;
+                                            color: r.kind == 2 ? Theme.danger : Theme.text;
+                                            horizontal-stretch: 1;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ 對話框
+    if root.modal != ModalKind.none: Rectangle {
+        background: Theme.scrim;
+        TouchArea { }
+        dlg := Card {
+            width: min(580px, parent.width - 80px);
+            height: min(dl.preferred-height, parent.height - 60px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            dl := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    property <Tone> t: root.modal == ModalKind.about ? Tone.neutral : root.modal == ModalKind.message ? Tone.danger : root.modal == ModalKind.confirm-clean ? Tone.danger : Tone.warn;
+                    RoundIcon {
+                        size: 36px;
+                        icon-size: 22px;
+                        d: root.modal == ModalKind.about ? Icons.shield : root.modal == ModalKind.confirm-reboot || root.modal == ModalKind.rebooting ? Icons.power : Icons.alert;
+                        color: Theme.fg(parent.t);
+                        fill: Theme.bg(parent.t);
+                    }
+                    Text {
+                        text: root.modal == ModalKind.confirm-clean ? "確認清除"
+                            : root.modal == ModalKind.confirm-reboot ? "重新開機"
+                            : root.modal == ModalKind.rebooting ? "即將重新開機"
+                            : root.modal == ModalKind.about ? "關於 server_rs 排查工具"
+                            : root.modal-title;
+                        font-size: 20px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                }
+
+                if root.modal == ModalKind.confirm-clean: VerticalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: "即將執行：";
+                        font-weight: 600;
+                    }
+                    for it[i] in root.clean-items: BlockItem {
+                        b: { kind: 1, num: "\{i + 1}.", text: it };
+                    }
+                    Rectangle {
+                        height: 2px;
+                    }
+                    BlockItem {
+                        b: { kind: 4, text: root.clean-warn };
+                    }
+                    BlockItem {
+                        b: { kind: 6, text: root.clean-out };
+                    }
+                }
+                if root.modal == ModalKind.confirm-reboot: VerticalLayout {
+                    spacing: 8px;
+                    BlockItem {
+                        b: { kind: 6, text: "重新開機才能清掉注入在系統服務記憶體裡的木馬。Windows 會在 10 秒後重新開機。" };
+                    }
+                    BlockItem {
+                        b: { kind: 4, text: "請先儲存其他程式的工作。重新開機前不要再輸入任何密碼（木馬仍在記錄鍵盤）。" };
+                    }
+                    BlockItem {
+                        b: { kind: 6, text: "開機後再執行本工具檢查一次，確認判定變成「未發現」或「曾經感染」。" };
+                    }
+                }
+                if root.modal == ModalKind.rebooting: BlockItem {
+                    b: { kind: 6, text: "Windows 會在 10 秒後重新開機。開機後請再執行本工具檢查一次。" };
+                }
+                if root.modal == ModalKind.message: BlockItem {
+                    b: { kind: 6, text: root.modal-body };
+                }
+                if root.modal == ModalKind.about: VerticalLayout {
+                    spacing: 8px;
+                    for b in root.about: BlockItem {
+                        b: b;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        AboutSlint {
+                            width: 280px;
+                            height: 96px;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    padding-top: 4px;
+                    if root.modal == ModalKind.confirm-clean || root.modal == ModalKind.confirm-reboot: Btn {
+                        text: "取消";
+                        clicked => {
+                            root.modal = ModalKind.none;
+                        }
+                    }
+                    if root.modal == ModalKind.confirm-clean: Btn {
+                        text: "開始清除";
+                        icon: Icons.shield + Icons.check;
+                        kind: 2;
+                        clicked => {
+                            root.modal = ModalKind.none;
+                            root.clean-confirmed();
+                        }
+                    }
+                    if root.modal == ModalKind.confirm-reboot: Btn {
+                        text: "10 秒後重新開機";
+                        icon: Icons.power;
+                        kind: 2;
+                        clicked => {
+                            root.modal = ModalKind.none;
+                            root.reboot-confirmed();
+                        }
+                    }
+                    if root.modal == ModalKind.rebooting || root.modal == ModalKind.message || root.modal == ModalKind.about: Btn {
+                        text: root.modal == ModalKind.about ? "關閉" : "知道了";
+                        kind: 1;
+                        clicked => {
+                            root.modal = ModalKind.none;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

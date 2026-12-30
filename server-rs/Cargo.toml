@@ -1,0 +1,64 @@
+[package]
+name = "nezumitori-server-rs"
+version = "2.1.1"
+description = "server_rs 遠控木馬的排查、清除與監看工具（Windows 視窗版）"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "nezumitori-server-rs"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+crossterm = { version = "0.29.0", default-features = false, features = ["windows"] }
+regex = { version = "1.11", default-features = false, features = ["std", "unicode-perl", "unicode-case"] }
+roxmltree = "0.21.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+# 介面：Slint 軟體繪圖（不需要顯示卡或 OpenGL，VM 與舊電腦都能跑），視窗用 winit
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "software-renderer-systemfonts",
+    "software-renderer-path",
+    "raw-window-handle-06",
+] }
+raw-window-handle = "0.6"
+# --snapshot 輸出 PNG 用（zip 已經帶進來的同一套）
+flate2 = "1.2.0"
+
+# 與 wmi 0.18 使用同一版 windows crate，避免重複編譯兩套型別
+[target.'cfg(windows)'.dependencies]
+wmi = { version = "0.18.4", default-features = false }
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_EventLog",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Rpc",
+    "Win32_System_Shutdown",
+    "Win32_System_SystemServices",
+    "Win32_System_TaskScheduler",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_Wmi",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-resource = "3.0.12"
+slint-build = "1.19.1"
